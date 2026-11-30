@@ -10,6 +10,10 @@ const API = {
         if (body) opts.body = JSON.stringify(body);
 
         const res = await fetch(this.base + path, opts);
+        const contentType = res.headers.get("content-type") || "";
+        if (contentType.includes("text/html")) {
+            throw new Error("Backend API unreachable");
+        }
         const data = await res.json().catch(() => ({}));
 
         if (!res.ok) {
