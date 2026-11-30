@@ -3,6 +3,24 @@ const App = {
     currentTrip: null,
     currentTab: 'overview',
     draftKey: 'tripsync_draft',
+    startInteractiveDemo() {
+        this.isDemo = true;
+        this.user = { id: 1, name: 'Alex Rivera (Demo)', email: 'alex@tripsync.io' };
+        this.currentTrip = {
+            id: 101,
+            name: 'Goa Coastal Getaway & Trek',
+            destination: 'Goa, India',
+            startDate: '2026-12-10',
+            endDate: '2026-12-15',
+            budget: 60000,
+            inviteCode: 'GOA2026'
+        };
+        this.showView('tripDetail');
+        this.renderTripDetail();
+        this.switchTab('overview');
+        this.toast('Interactive demo active! Explore expenses, donut chart, settlements & UPI.', 'success');
+    },
+
 
     async init() {
         this.loadTheme();
@@ -186,11 +204,37 @@ const App = {
     },
 
     async renderOverview(el, tripId) {
-        const [analytics, members, settlements] = await Promise.all([
-            API.analytics.get(tripId),
-            API.trips.members(tripId),
-            API.expenses.settlements(tripId)
-        ]);
+        let analytics, members, settlements;
+        if (this.isDemo) {
+            analytics = {
+                budget: 60000,
+                totalSpent: 38450,
+                remaining: 21550,
+                budgetWarning: false,
+                byCategory: {
+                    'Stay & Villa': 18000,
+                    'Flights & Fuel': 11500,
+                    'Food & Dining': 5750,
+                    'Scuba & Kayak': 3200
+                }
+            };
+            members = [
+                { userName: 'Alex Rivera (You)', role: 'ORGANIZER', userEmail: 'alex@tripsync.io' },
+                { userName: 'Sarah Chen', role: 'MEMBER', userEmail: 'sarah@tripsync.io' },
+                { userName: 'Rohit Sharma', role: 'MEMBER', userEmail: 'rohit@tripsync.io' },
+                { userName: 'Elena Petrova', role: 'MEMBER', userEmail: 'elena@tripsync.io' }
+            ];
+            settlements = [
+                { fromUserName: 'Rohit Sharma', toUserName: 'Alex Rivera', amount: 3250 },
+                { fromUserName: 'Elena Petrova', toUserName: 'Sarah Chen', amount: 1800 }
+            ];
+        } else {
+            [analytics, members, settlements] = await Promise.all([
+                API.analytics.get(tripId),
+                API.trips.members(tripId),
+                API.expenses.settlements(tripId)
+            ]);
+        }
 
         const warning = analytics.budgetWarning ? '<div class="stat-card" style="border-color:var(--warning)"><div class="label">⚠ Budget Alert</div><div class="value" style="color:var(--warning);font-size:1rem">80%+ spent</div></div>' : '';
 
@@ -269,7 +313,17 @@ const App = {
     },
 
     async renderExpenses(el, tripId) {
-        const expenses = await API.expenses.list(tripId);
+        let expenses;
+        if (this.isDemo) {
+            expenses = [
+                { id: 1, title: 'Beachside Villa Booking (4 nights)', amount: 18000, category: 'Stay & Villa', paidByName: 'Alex Rivera', expenseDate: '2026-12-10' },
+                { id: 2, title: 'Flight Tickets & Airport Taxi', amount: 11500, category: 'Flights & Fuel', paidByName: 'Sarah Chen', expenseDate: '2026-12-10' },
+                { id: 3, title: 'Seafood Dinner at Fisherman Wharf', amount: 5750, category: 'Food & Dining', paidByName: 'Alex Rivera', expenseDate: '2026-12-11' },
+                { id: 4, title: 'Scuba Diving & Watersports Pass', amount: 3200, category: 'Scuba & Kayak', paidByName: 'Rohit Sharma', expenseDate: '2026-12-12' }
+            ];
+        } else {
+            expenses = await API.expenses.list(tripId);
+        }
         el.innerHTML = `
             <div class="page-header" style="flex-wrap:wrap;gap:10px;">
                 <h3 style="margin:0;">Expenses</h3>
@@ -295,7 +349,15 @@ const App = {
     },
 
     exportExpensesCsv(tripId) {
-        API.expenses.list(tripId).then(expenses => {
+        const getExpenses = this.isDemo
+            ? Promise.resolve([
+                { id: 1, title: 'Beachside Villa Booking (4 nights)', amount: 18000, category: 'Stay & Villa', paidByName: 'Alex Rivera', expenseDate: '2026-12-10' },
+                { id: 2, title: 'Flight Tickets & Airport Taxi', amount: 11500, category: 'Flights & Fuel', paidByName: 'Sarah Chen', expenseDate: '2026-12-10' },
+                { id: 3, title: 'Seafood Dinner at Fisherman Wharf', amount: 5750, category: 'Food & Dining', paidByName: 'Alex Rivera', expenseDate: '2026-12-11' },
+                { id: 4, title: 'Scuba Diving & Watersports Pass', amount: 3200, category: 'Scuba & Kayak', paidByName: 'Rohit Sharma', expenseDate: '2026-12-12' }
+              ])
+            : API.expenses.list(tripId);
+        getExpenses.then(expenses => {
             if (!expenses || !expenses.length) {
                 App.toast('No expenses to export', 'warning');
                 return;
