@@ -14,6 +14,9 @@ const App = {
             this.showView('landing');
         }
         this.startNotificationPolling();
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('/sw.js').catch(function() {});
+        }
     },
 
     loadTheme() {
@@ -251,7 +254,7 @@ const App = {
                 ${warning}
             </div>
             ${chartHtml}
-            <h3 style="margin-bottom:.75rem">Who Owes Whom</h3>`;
+            <h3 style="margin-bottom:.75rem">Who Owes Whom</h3>
             ${settlements.length ? `<ul class="settlement-list">${settlements.map(s => `
                 <li style="display:flex;justify-content:space-between;align-items:center;padding:0.75rem;background:var(--surface);border:1px solid var(--border);border-radius:8px;margin-bottom:0.5rem;">
                     <span><strong>${esc(s.fromUserName)}</strong> owes <strong>₹${s.amount}</strong> to <strong>${esc(s.toUserName)}</strong></span>
