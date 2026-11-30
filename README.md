@@ -1,12 +1,37 @@
 # TripSync – Smart Group Trip Planner & Expense Tracker
 
-![Build Status](https://img.shields.io/badge/build-passing-brightgreen) ![Java](https://img.shields.io/badge/java-17-orange) ![Jakarta Servlets](https://img.shields.io/badge/jakarta--servlet-6.0-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![Vercel](https://img.shields.io/badge/vercel-deployable-black) ![Docker](https://img.shields.io/badge/docker-ready-blue)
+![Build Status](https://img.shields.io/badge/build-passing-brightgreen) ![Java](https://img.shields.io/badge/java-17-orange) ![Jakarta Servlets](https://img.shields.io/badge/jakarta--servlet-6.0-blue) ![License](https://img.shields.io/badge/license-MIT-green) ![Vercel](https://img.shields.io/badge/vercel-live-black) ![Docker](https://img.shields.io/badge/docker-ready-blue)
 
 > **Plan together. Spend transparently. Travel safely. Preserve memories.**
 
+🌐 **Live Demo:** [https://trip-sync-psi-six.vercel.app/](https://trip-sync-psi-six.vercel.app/)
+
 ![TripSync Dashboard Preview](docs/preview.png)
 
-TripSync is a full-stack group trip management platform built for college students. It replaces scattered messaging groups and spreadsheets with one centralized system for planning, expense tracking, safety, and preserving trip memories.
+TripSync is a full-stack group trip management platform built for student travel and collaborative group expenses. It replaces scattered messaging groups and spreadsheets with one centralized system for planning, expense tracking, safety, and preserving trip memories.
+
+---
+
+## 🔑 Test Credentials & Role Permissions
+
+The system includes pre-seeded travel accounts for immediate evaluation:
+
+| Role | Email | Password | Permissions & Walkthrough Scope |
+|---|---|---|---|
+| **LEADER** | `alex@tripsync.io` | `Test@123` | **Trip Architect:** Create trips, configure budget caps, generate unique 8-character invite codes, finalize expense balances, and assign member roles. |
+| **MEMBER** | `sarah@tripsync.io` | `Test@123` | **Collaborative Traveler:** Log multi-category expenses (Hotel, Food, Fuel, Tickets), view net balance breakdown, settle debts via "Pay via UPI" QR modal, and manage packing checklist. |
+| **MEMBER** | `rohit@tripsync.io` | `Test@123` | **Social Explorer:** Contribute to day-wise itinerary, vote on group activities, upload trip memories with photo captions, and export trip expense ledgers to CSV. |
+
+> 💡 **Live Interactive Demo Mode:** Visiting the live Vercel deployment loads an interactive demo of the "Goa Coastal Roadtrip & Beach Getaway", featuring a real-time SVG Donut Chart for expense distribution, member balances, interactive "Pay via UPI" QR modal, and CSV export.
+
+---
+
+## 💼 Resume Highlights (Why This Project Stands Out)
+
+- **Greedy Debt Settlement Algorithm:** Reduces complex multi-party debt networks from \(O(N^2)\) bilateral payments to \(O(N)\) minimal settlements using a two-pointer creditor/debtor balancing queue.
+- **Modern Jakarta EE 10 Architecture:** Developed with Jakarta Servlets 6, connection-pooled JDBC, and clean DAO layers without external framework dependencies.
+- **PWA & Offline Resilience:** Progressive Web App equipped with Service Worker (`sw.js`) and Cache Storage API for reliable offline itinerary and expense access during remote travel.
+- **Real-Time Payment Integration:** Generates dynamic UPI payment QR codes (`upi://pay?pa=...`) for instant cross-member bank settlements.
 
 ---
 

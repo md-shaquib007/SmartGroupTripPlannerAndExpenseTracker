@@ -267,3 +267,43 @@ CREATE INDEX idx_activity_trip ON activity_logs(trip_id, created_at);
 CREATE INDEX idx_users_reset_token ON users(reset_token);
 CREATE INDEX idx_memories_trip ON memories(trip_id);
 
+-- ==========================================
+-- Sample Seed Data for Demonstrations & Testing
+-- ==========================================
+INSERT INTO users (id, name, email, password_hash, phone, email_verified) VALUES
+(1, 'Alex Mercer', 'alex@tripsync.io', '$2a$10$9lrpsZb7CwNq0PC.xG9UlOM8KuzBT0XyEHpebpZHBV1flipfksIZi', '+91 98765 43210', TRUE),
+(2, 'Sarah Chen', 'sarah@tripsync.io', '$2a$10$9lrpsZb7CwNq0PC.xG9UlOM8KuzBT0XyEHpebpZHBV1flipfksIZi', '+91 98765 43211', TRUE),
+(3, 'Rohit Verma', 'rohit@tripsync.io', '$2a$10$9lrpsZb7CwNq0PC.xG9UlOM8KuzBT0XyEHpebpZHBV1flipfksIZi', '+91 98765 43212', TRUE)
+ON DUPLICATE KEY UPDATE name=VALUES(name);
+
+INSERT INTO trips (id, name, destination, start_date, end_date, budget, currency, max_members, description, invite_code, leader_id, status) VALUES
+(1, 'Goa Coastal Roadtrip & Beach Getaway', 'Goa, India', '2026-12-15', '2026-12-20', 45000.00, 'INR', 6, 'Annual reunion roadtrip exploring North and South Goa beaches, water sports, and beach shacks.', 'GOA2026X', 1, 'ACTIVE')
+ON DUPLICATE KEY UPDATE name=VALUES(name);
+
+INSERT INTO trip_members (trip_id, user_id, role) VALUES
+(1, 1, 'LEADER'),
+(1, 2, 'MEMBER'),
+(1, 3, 'MEMBER')
+ON DUPLICATE KEY UPDATE role=VALUES(role);
+
+INSERT INTO expenses (id, trip_id, title, amount, category, paid_by, expense_date, notes, created_by) VALUES
+(1, 1, 'Beachfront Villa Booking Vagator (3 Nights)', 18000.00, 'HOTEL', 1, '2026-12-15', 'Private 3BHK villa with pool near Vagator beach', 1),
+(2, 1, 'Seafood Dinner & Drinks at Fisherman Wharf', 5400.00, 'FOOD', 2, '2026-12-16', 'Prawn curry, butter garlic crab, and mocktails', 2),
+(3, 1, 'Scuba Diving & Watersports at Grand Island', 9600.00, 'TICKETS', 3, '2026-12-17', 'Full boat cruise, underwater photo package included', 3),
+(4, 1, 'Highway Toll & Self-Drive SUV Fuel', 3200.00, 'FUEL', 1, '2026-12-18', 'Diesel refill and expressway toll tags', 1)
+ON DUPLICATE KEY UPDATE title=VALUES(title);
+
+INSERT INTO expense_splits (expense_id, user_id, share_amount) VALUES
+(1, 1, 6000.00), (1, 2, 6000.00), (1, 3, 6000.00),
+(2, 1, 1800.00), (2, 2, 1800.00), (2, 3, 1800.00),
+(3, 1, 3200.00), (3, 2, 3200.00), (3, 3, 3200.00),
+(4, 1, 1066.67), (4, 2, 1066.67), (4, 3, 1066.66)
+ON DUPLICATE KEY UPDATE share_amount=VALUES(share_amount);
+
+INSERT INTO checklists (trip_id, category, item_text, is_completed, created_by) VALUES
+(1, 'Packing', 'Sunscreen SPF 50+ & Sunglasses', TRUE, 1),
+(1, 'Documents', 'Original Driving License for car rental', TRUE, 1),
+(1, 'Electronics', 'GoPro Camera with waterproof case & extra batteries', TRUE, 3),
+(1, 'Medical', 'First aid kit, motion sickness tablets, ORS', FALSE, 2)
+ON DUPLICATE KEY UPDATE item_text=VALUES(item_text);
+
