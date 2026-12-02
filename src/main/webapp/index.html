@@ -22,17 +22,20 @@
         <!-- Landing (unauthenticated) -->
         <section id="landingView" class="view">
             <div class="hero">
-                <h1>Plan together. Spend transparently. <br>Travel safely. Preserve memories.</h1>
-                <p class="tagline">One platform for college trips — expenses, itineraries, checklists, and memories.</p>
+                <h1>Plan together. Spend transparently. <span class="hero-break">Travel safely. Preserve memories.</span></h1>
+                <p class="tagline">One platform for college trips — expenses, itineraries, checklists, safety, and memories.</p>
                 <div class="hero-actions">
                     <button class="btn btn-primary" onclick="App.showView('login')">Sign In</button>
                     <button class="btn btn-outline" onclick="App.showView('register')">Create Account</button>
+                    <button class="btn btn-outline" id="demoModeBtn" onclick="App.startInteractiveDemo()">
+                        <i class="bi bi-play-circle"></i> Try Interactive Demo
+                    </button>
                 </div>
             </div>
             <div class="features-grid">
                 <div class="feature-card"><i class="bi bi-wallet2"></i><h3>Expense Tracker</h3><p>Split costs fairly and settle up with minimum transactions.</p></div>
                 <div class="feature-card"><i class="bi bi-map"></i><h3>Itinerary Builder</h3><p>Day-wise plans that never get lost in chat.</p></div>
-                <div class="feature-card"><i class="bi bi-shield-check"></i><h3>Emergency & Safety</h3><p>Trusted contacts and emergency info always accessible.</p></div>
+                <div class="feature-card"><i class="bi bi-shield-check"></i><h3>Emergency &amp; Safety</h3><p>Trusted contacts and emergency info always accessible.</p></div>
                 <div class="feature-card"><i class="bi bi-images"></i><h3>Memory Vault</h3><p>Photos, videos, and timeline — preserved forever.</p></div>
             </div>
         </section>
@@ -42,12 +45,18 @@
             <div class="auth-card">
                 <h2>Welcome back</h2>
                 <form id="loginForm">
-                    <div class="form-group"><label>Email</label><input type="email" name="email" required></div>
-                    <div class="form-group"><label>Password</label><input type="password" name="password" required></div>
+                    <div class="form-group"><label>Email</label><input type="email" name="email" id="loginEmail" required placeholder="alex@tripsync.io"></div>
+                    <div class="form-group"><label>Password</label><input type="password" name="password" id="loginPassword" required placeholder="Test@123"></div>
                     <button type="submit" class="btn btn-primary btn-block">Sign In</button>
                 </form>
+                <div style="margin-top:0.75rem;">
+                    <button type="button" class="btn btn-outline btn-block" onclick="App.startInteractiveDemo()">
+                        <i class="bi bi-play-circle"></i> Launch Interactive Demo
+                    </button>
+                </div>
                 <p class="auth-link"><a href="#" onclick="App.showView('forgot'); return false;">Forgot password?</a></p>
                 <p class="auth-link">No account? <a href="#" onclick="App.showView('register'); return false;">Register</a></p>
+                <p class="auth-link" style="font-size:0.78rem;">Demo: alex@tripsync.io / Test@123 (Leader) or sarah@tripsync.io / Test@123</p>
             </div>
         </section>
 
@@ -72,7 +81,21 @@
                     <div class="form-group"><label>Email</label><input type="email" name="email" required></div>
                     <button type="submit" class="btn btn-primary btn-block">Send Reset Link</button>
                 </form>
-                <div id="resetTokenDisplay" class="hidden token-display"></div>
+                <div id="resetTokenDisplay" class="hidden token-display" style="margin-top:1rem;"></div>
+                <p class="auth-link">Have a reset token? <a href="#" onclick="App.showView('reset'); return false;">Enter Reset Token</a></p>
+                <p class="auth-link"><a href="#" onclick="App.showView('login'); return false;">Back to Sign In</a></p>
+            </div>
+        </section>
+
+        <section id="resetView" class="view hidden">
+            <div class="auth-card">
+                <h2>Set New Password</h2>
+                <form id="resetForm">
+                    <div class="form-group"><label>Reset Token</label><input type="text" name="token" id="resetTokenInput" required placeholder="Paste reset token"></div>
+                    <div class="form-group"><label>New Password</label><input type="password" name="password" required minlength="6"></div>
+                    <button type="submit" class="btn btn-primary btn-block">Update Password</button>
+                </form>
+                <p class="auth-link"><a href="#" onclick="App.showView('login'); return false;">Back to Sign In</a></p>
             </div>
         </section>
 
@@ -100,6 +123,7 @@
                 <button class="tab" data-tab="itinerary" onclick="App.switchTab('itinerary')">Itinerary</button>
                 <button class="tab" data-tab="checklist" onclick="App.switchTab('checklist')">Checklist</button>
                 <button class="tab" data-tab="memories" onclick="App.switchTab('memories')">Memories</button>
+                <button class="tab" data-tab="safety" onclick="App.switchTab('safety')">Safety</button>
                 <button class="tab" data-tab="timeline" onclick="App.switchTab('timeline')">Timeline</button>
             </div>
             <div id="tabContent" class="tab-content"></div>

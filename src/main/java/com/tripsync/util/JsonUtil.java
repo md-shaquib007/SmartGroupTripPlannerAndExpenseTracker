@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonSyntaxException;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
@@ -43,7 +44,12 @@ public final class JsonUtil {
         if (json == null || json.isBlank()) {
             return new JsonObject();
         }
-        return GSON.fromJson(json, JsonObject.class);
+        try {
+            JsonObject parsed = GSON.fromJson(json, JsonObject.class);
+            return parsed != null ? parsed : new JsonObject();
+        } catch (JsonSyntaxException e) {
+            throw new IllegalArgumentException("Invalid JSON request body");
+        }
     }
 
     public static String getString(JsonObject obj, String key) {

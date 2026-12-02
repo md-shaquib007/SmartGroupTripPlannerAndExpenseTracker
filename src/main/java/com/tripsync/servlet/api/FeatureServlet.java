@@ -105,22 +105,36 @@ public class FeatureServlet extends BaseServlet {
                 return;
             }
             long tripId = tripIdVal;
+            if (tripService.isReadOnly(tripId)) {
+                throw new IllegalStateException("Trip is completed or archived (read-only)");
+            }
 
             if (servletPath.startsWith("/api/itinerary")) {
                 tripService.requireLeader(tripId, user.getId());
-                Itinerary day = new Itinerary();
-                day.setTripId(tripId);
-                day.setDayNumber(JsonUtil.getInt(body, "dayNumber"));
-                day.setTitle(JsonUtil.getString(body, "title"));
-                if (JsonUtil.getString(body, "itineraryDate") != null) {
-                    day.setItineraryDate(LocalDate.parse(JsonUtil.getString(body, "itineraryDate")));
+                Integer dayNumber = JsonUtil.getInt(body, "dayNumber");
+                if (dayNumber == null || dayNumber < 1) {
+                    throw new IllegalArgumentException("Valid positive dayNumber is required");
                 }
-                long dayId = itineraryDao.createDay(day);
+                Long existingDayId = itineraryDao.findDayId(tripId, dayNumber);
+                long dayId;
+                if (existingDayId != null) {
+                    dayId = existingDayId;
+                } else {
+                    Itinerary day = new Itinerary();
+                    day.setTripId(tripId);
+                    day.setDayNumber(dayNumber);
+                    day.setTitle(JsonUtil.getString(body, "title"));
+                    if (JsonUtil.getString(body, "itineraryDate") != null) {
+                        day.setItineraryDate(LocalDate.parse(JsonUtil.getString(body, "itineraryDate")));
+                    }
+                    dayId = itineraryDao.createDay(day);
+                }
 
-                if (JsonUtil.getString(body, "itemTitle") != null) {
+                String itemTitle = JsonUtil.getString(body, "itemTitle");
+                if (itemTitle != null && !itemTitle.isBlank()) {
                     ItineraryItem item = new ItineraryItem();
                     item.setItineraryId(dayId);
-                    item.setTitle(JsonUtil.getString(body, "itemTitle"));
+                    item.setTitle(itemTitle.trim());
                     item.setDescription(JsonUtil.getString(body, "description"));
                     item.setLocation(JsonUtil.getString(body, "location"));
                     item.setStatus(ItineraryItem.ItemStatus.APPROVED);
@@ -130,9 +144,13 @@ public class FeatureServlet extends BaseServlet {
                 JsonUtil.writeJson(resp, 201, Map.of("id", dayId));
             } else if (servletPath.startsWith("/api/checklist")) {
                 tripService.requireMember(tripId, user.getId());
+                String itemName = JsonUtil.getString(body, "itemName");
+                if (itemName == null || itemName.isBlank()) {
+                    throw new IllegalArgumentException("itemName is required");
+                }
                 ChecklistItem item = new ChecklistItem();
                 item.setTripId(tripId);
-                item.setItemName(JsonUtil.getString(body, "itemName"));
+                item.setItemName(itemName.trim());
                 item.setCategory(JsonUtil.getString(body, "category"));
                 item.setCreatedBy(user.getId());
                 long id = checklistDao.create(item);
@@ -144,7 +162,7 @@ public class FeatureServlet extends BaseServlet {
                 memory.setUserId(user.getId());
                 memory.setCaption(JsonUtil.getString(body, "caption"));
                 memory.setLocation(JsonUtil.getString(body, "location"));
-                if (JsonUtil.getString(body, "memoryDate") != null) {
+                if (JsonUtil.getString(body, "memoryDate") != null && !JsonUtil.getString(body, "memoryDate").isBlank()) {
                     memory.setMemoryDate(LocalDate.parse(JsonUtil.getString(body, "memoryDate")));
                 }
                 long id = memoryDao.create(memory);
@@ -177,25 +195,50 @@ public class FeatureServlet extends BaseServlet {
         String servletPath = req.getServletPath();
         try {
             JsonObject body = JsonUtil.parseBody(readBody(req));
+            Long tripIdVal = JsonUtil.getLong(body, "tripId");
+            if (tripIdVal == null) {
+                throw new IllegalArgumentException("tripId is required");
+            }
+            long tripId = tripIdVal;
+            if (tripService.isReadOnly(tripId)) {
+                throw new IllegalStateException("Trip is completed or archived (read-only)");
+            }
 
             if (servletPath.startsWith("/api/checklist")) {
-                long itemId = JsonUtil.getLong(body, "itemId");
-                long tripId = JsonUtil.getLong(body, "tripId");
+                Long itemId = JsonUtil.getLong(body, "itemId");
+                String statusStr = JsonUtil.getString(body, "status");
+                if (itemId == null || statusStr == null) {
+                    throw new IllegalArgumentException("itemId and status are required");
+                }
                 tripService.requireMember(tripId, user.getId());
+                if (!checklistDao.belongsToTrip(itemId, tripId)) {
+                    throw new SecurityException("Checklist item does not belong to this trip");
+                }
                 checklistDao.setAssignment(itemId, user.getId(),
-                        ChecklistItem.AssignmentStatus.valueOf(JsonUtil.getString(body, "status")));
+                        ChecklistItem.AssignmentStatus.valueOf(statusStr));
                 JsonUtil.writeJson(resp, 200, Map.of("message", "Assignment updated"));
             } else if (servletPath.startsWith("/api/itinerary")) {
-                long itemId = JsonUtil.getLong(body, "itemId");
-                long tripId = JsonUtil.getLong(body, "tripId");
+                Long itemId = JsonUtil.getLong(body, "itemId");
+                String statusStr = JsonUtil.getString(body, "status");
+                if (itemId == null || statusStr == null) {
+                    throw new IllegalArgumentException("itemId and status are required");
+                }
                 tripService.requireLeader(tripId, user.getId());
+                if (!itineraryDao.itemBelongsToTrip(itemId, tripId)) {
+                    throw new SecurityException("Itinerary item does not belong to this trip");
+                }
                 itineraryDao.updateItemStatus(itemId,
-                        ItineraryItem.ItemStatus.valueOf(JsonUtil.getString(body, "status")));
+                        ItineraryItem.ItemStatus.valueOf(statusStr));
                 JsonUtil.writeJson(resp, 200, Map.of("message", "Item status updated"));
             } else if (servletPath.startsWith("/api/memories")) {
-                long memoryId = JsonUtil.getLong(body, "memoryId");
-                long tripId = JsonUtil.getLong(body, "tripId");
+                Long memoryId = JsonUtil.getLong(body, "memoryId");
+                if (memoryId == null) {
+                    throw new IllegalArgumentException("memoryId is required");
+                }
                 tripService.requireMember(tripId, user.getId());
+                if (!memoryDao.belongsToTrip(memoryId, tripId)) {
+                    throw new SecurityException("Memory does not belong to this trip");
+                }
                 memoryDao.toggleLike(memoryId, user.getId());
                 JsonUtil.writeJson(resp, 200, Map.of("message", "Like toggled"));
             } else {

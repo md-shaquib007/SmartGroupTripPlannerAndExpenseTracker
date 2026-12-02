@@ -51,13 +51,16 @@ public class TripService {
     }
 
     public void promoteMember(long tripId, long targetUserId, TripMember.MemberRole newRole, long actorId) throws SQLException {
-        requireLeader(tripId, actorId);
+        requireStrictLeader(tripId, actorId);
+        if (targetUserId == actorId && newRole != TripMember.MemberRole.LEADER) {
+            throw new IllegalArgumentException("Leader cannot demote themselves; transfer ownership first");
+        }
         memberDao.updateRole(tripId, targetUserId, newRole);
         activityDao.log(tripId, actorId, "ROLE_UPDATED", "Member role updated to " + newRole.name());
     }
 
     public void removeMember(long tripId, long targetUserId, long actorId) throws SQLException {
-        requireLeader(tripId, actorId);
+        requireStrictLeader(tripId, actorId);
         if (targetUserId == actorId) {
             throw new IllegalArgumentException("Leader cannot remove themselves. Transfer ownership first.");
         }
@@ -66,7 +69,10 @@ public class TripService {
     }
 
     public void transferOwnership(long tripId, long newLeaderId, long currentLeaderId) throws SQLException {
-        requireLeader(tripId, currentLeaderId);
+        requireStrictLeader(tripId, currentLeaderId);
+        if (newLeaderId == currentLeaderId) {
+            throw new IllegalArgumentException("You are already the trip leader");
+        }
         if (!memberDao.isMember(tripId, newLeaderId)) {
             throw new IllegalArgumentException("New leader must be a trip member");
         }
@@ -77,7 +83,7 @@ public class TripService {
     }
 
     public void archiveTrip(long tripId, long userId) throws SQLException {
-        requireLeader(tripId, userId);
+        requireStrictLeader(tripId, userId);
         Trip trip = tripDao.findById(tripId);
         trip.setStatus(Trip.TripStatus.ARCHIVED);
         tripDao.update(trip);
@@ -109,7 +115,14 @@ public class TripService {
     public void requireLeader(long tripId, long userId) throws SQLException {
         TripMember member = memberDao.findMember(tripId, userId);
         if (member == null || member.getRole() == TripMember.MemberRole.MEMBER) {
-            throw new SecurityException("Only leaders can perform this action");
+            throw new SecurityException("Only leaders or co-leaders can perform this action");
+        }
+    }
+
+    public void requireStrictLeader(long tripId, long userId) throws SQLException {
+        TripMember member = memberDao.findMember(tripId, userId);
+        if (member == null || member.getRole() != TripMember.MemberRole.LEADER) {
+            throw new SecurityException("Only the primary trip leader can perform this action");
         }
     }
 

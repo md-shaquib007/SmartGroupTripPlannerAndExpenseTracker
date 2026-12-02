@@ -20,6 +20,9 @@ public class ExpenseService {
     private final TripService tripService = new TripService();
 
     public Expense addExpense(Expense expense, List<Long> splitAmongUserIds, long createdBy) throws SQLException {
+        if (expense.getAmount() == null || expense.getAmount().compareTo(BigDecimal.ZERO) <= 0) {
+            throw new IllegalArgumentException("Expense amount must be greater than zero");
+        }
         tripService.requireMember(expense.getTripId(), createdBy);
         if (tripService.isReadOnly(expense.getTripId())) {
             throw new IllegalStateException("Trip is read-only");
@@ -36,10 +39,17 @@ public class ExpenseService {
             throw new IllegalArgumentException("No members to split expense");
         }
 
-        BigDecimal share = expense.getAmount().divide(
-                BigDecimal.valueOf(splitUsers.size()), 2, RoundingMode.HALF_UP);
+        BigDecimal count = BigDecimal.valueOf(splitUsers.size());
+        BigDecimal baseShare = expense.getAmount().divide(count, 2, RoundingMode.DOWN);
+        BigDecimal remainderCents = expense.getAmount().subtract(baseShare.multiply(count));
+        BigDecimal oneCent = new BigDecimal("0.01");
 
         for (Long userId : splitUsers) {
+            BigDecimal share = baseShare;
+            if (remainderCents.compareTo(BigDecimal.ZERO) > 0) {
+                share = share.add(oneCent);
+                remainderCents = remainderCents.subtract(oneCent);
+            }
             expenseDao.addSplit(expenseId, userId, share);
         }
 

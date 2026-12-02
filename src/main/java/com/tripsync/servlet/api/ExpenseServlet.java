@@ -57,13 +57,24 @@ public class ExpenseServlet extends BaseServlet {
         User user = AuthFilter.currentUser(req);
         try {
             JsonObject body = JsonUtil.parseBody(readBody(req));
+            Long tripId = JsonUtil.getLong(body, "tripId");
+            String title = JsonUtil.getString(body, "title");
+            Double amountVal = JsonUtil.getDouble(body, "amount");
+            String catStr = JsonUtil.getString(body, "category");
+            String dateStr = JsonUtil.getString(body, "expenseDate");
+            if (tripId == null || title == null || title.isBlank() || amountVal == null || catStr == null || dateStr == null) {
+                throw new IllegalArgumentException("tripId, title, amount, category, and expenseDate are required");
+            }
+            if (amountVal <= 0) {
+                throw new IllegalArgumentException("Expense amount must be positive");
+            }
             Expense expense = new Expense();
-            expense.setTripId(JsonUtil.getLong(body, "tripId"));
-            expense.setTitle(JsonUtil.getString(body, "title"));
-            expense.setAmount(BigDecimal.valueOf(JsonUtil.getDouble(body, "amount")));
-            expense.setCategory(Expense.ExpenseCategory.valueOf(JsonUtil.getString(body, "category")));
+            expense.setTripId(tripId);
+            expense.setTitle(title.trim());
+            expense.setAmount(BigDecimal.valueOf(amountVal));
+            expense.setCategory(Expense.ExpenseCategory.valueOf(catStr));
             expense.setPaidBy(JsonUtil.getLong(body, "paidBy") != null ? JsonUtil.getLong(body, "paidBy") : user.getId());
-            expense.setExpenseDate(LocalDate.parse(JsonUtil.getString(body, "expenseDate")));
+            expense.setExpenseDate(LocalDate.parse(dateStr));
             expense.setNotes(JsonUtil.getString(body, "notes"));
             expense.setCreatedBy(user.getId());
 

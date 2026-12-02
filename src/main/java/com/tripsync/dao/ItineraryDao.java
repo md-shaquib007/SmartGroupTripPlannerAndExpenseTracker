@@ -32,6 +32,23 @@ public class ItineraryDao {
         return days;
     }
 
+    public Long findDayId(long tripId, int dayNumber) throws SQLException {
+        return JdbcUtil.queryOne(
+                "SELECT id FROM itineraries WHERE trip_id = ? AND day_number = ?",
+                rs -> rs.getLong("id"),
+                tripId, dayNumber
+        );
+    }
+
+    public boolean itemBelongsToTrip(long itemId, long tripId) throws SQLException {
+        Integer cnt = JdbcUtil.queryOne(
+                "SELECT COUNT(*) AS cnt FROM itinerary_items ii JOIN itineraries i ON i.id = ii.itinerary_id WHERE ii.id = ? AND i.trip_id = ?",
+                rs -> rs.getInt("cnt"),
+                itemId, tripId
+        );
+        return cnt != null && cnt > 0;
+    }
+
     public long createDay(Itinerary itinerary) throws SQLException {
         return JdbcUtil.insert(
                 "INSERT INTO itineraries (trip_id, day_number, title, itinerary_date) VALUES (?, ?, ?, ?)",

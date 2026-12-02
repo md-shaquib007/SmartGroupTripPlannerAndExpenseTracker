@@ -36,6 +36,8 @@ body {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    flex-wrap: wrap;
+    gap: .75rem;
     padding: 1rem 2rem;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
@@ -53,7 +55,7 @@ body {
     color: var(--primary);
 }
 
-.nav-actions { display: flex; gap: .75rem; align-items: center; }
+.nav-actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; max-width: 100%; }
 
 main { max-width: 1200px; margin: 0 auto; padding: 2rem; }
 
@@ -65,6 +67,7 @@ main { max-width: 1200px; margin: 0 auto; padding: 2rem; }
 }
 
 .hero h1 { font-size: 2.5rem; line-height: 1.2; margin-bottom: 1rem; }
+.hero-break { display: block; }
 .tagline { color: var(--text-muted); font-size: 1.125rem; margin-bottom: 2rem; }
 .hero-actions { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; }
 
@@ -337,8 +340,22 @@ th { background: var(--bg); font-size: .8125rem; text-transform: uppercase; colo
 
 .empty-state i { font-size: 3rem; margin-bottom: 1rem; opacity: .5; }
 
+.filter-input {
+    width: 100%;
+    max-width: 320px;
+    padding: .5rem .875rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    font-size: .875rem;
+}
+
 @media (max-width: 640px) {
     .hero h1 { font-size: 1.75rem; }
     main { padding: 1rem; }
     .navbar { padding: .75rem 1rem; }
+    .tabs { flex-wrap: wrap; overflow-x: visible; }
+    .tab { padding: .5rem .65rem; font-size: .85rem; }
+    .nav-actions .text-muted { display: none; }
 }

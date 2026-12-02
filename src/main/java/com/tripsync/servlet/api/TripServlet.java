@@ -87,15 +87,22 @@ public class TripServlet extends BaseServlet {
                 Trip joined = tripService.joinTrip(code, user.getId());
                 JsonUtil.writeJson(resp, 200, joined);
             } else if (parts.length == 4 && "members".equals(parts[2])) {
+                if (tripService.isReadOnly(tripId)) {
+                    throw new IllegalStateException("Trip is completed or archived (read-only)");
+                }
                 long targetId = Long.parseLong(parts[3]);
                 String action = JsonUtil.getString(body, "action");
                 if ("promote".equals(action)) {
+                    String roleStr = JsonUtil.getString(body, "role");
+                    if (roleStr == null) throw new IllegalArgumentException("role is required");
                     tripService.promoteMember(tripId, targetId,
-                            TripMember.MemberRole.valueOf(JsonUtil.getString(body, "role")), user.getId());
+                            TripMember.MemberRole.valueOf(roleStr), user.getId());
                 } else if ("remove".equals(action)) {
                     tripService.removeMember(tripId, targetId, user.getId());
                 } else if ("transfer".equals(action)) {
                     tripService.transferOwnership(tripId, targetId, user.getId());
+                } else {
+                    throw new IllegalArgumentException("Unsupported member action");
                 }
                 JsonUtil.writeJson(resp, 200, Map.of("message", "Success"));
             } else if (parts.length == 3 && "archive".equals(parts[2])) {
@@ -118,6 +125,13 @@ public class TripServlet extends BaseServlet {
             tripService.requireLeader(tripId, user.getId());
 
             Trip trip = tripDao.findById(tripId);
+            if (trip == null) {
+                JsonUtil.writeError(resp, 404, "Trip not found");
+                return;
+            }
+            if (tripService.isReadOnly(tripId)) {
+                throw new IllegalStateException("Trip is completed or archived (read-only)");
+            }
             JsonObject body = JsonUtil.parseBody(readBody(req));
             if (JsonUtil.getString(body, "name") != null) trip.setName(JsonUtil.getString(body, "name"));
             if (JsonUtil.getString(body, "destination") != null) trip.setDestination(JsonUtil.getString(body, "destination"));
@@ -140,7 +154,7 @@ public class TripServlet extends BaseServlet {
         User user = AuthFilter.currentUser(req);
         try {
             long tripId = Long.parseLong(req.getPathInfo().split("/")[1]);
-            tripService.requireLeader(tripId, user.getId());
+            tripService.requireStrictLeader(tripId, user.getId());
             tripDao.delete(tripId);
             JsonUtil.writeJson(resp, 200, Map.of("message", "Trip deleted"));
         } catch (Exception e) {
@@ -149,12 +163,29 @@ public class TripServlet extends BaseServlet {
     }
 
     private Trip buildTrip(JsonObject body) {
+        String name = JsonUtil.getString(body, "name");
+        String destination = JsonUtil.getString(body, "destination");
+        String startStr = JsonUtil.getString(body, "startDate");
+        String endStr = JsonUtil.getString(body, "endDate");
+        Double budgetVal = JsonUtil.getDouble(body, "budget");
+        if (name == null || name.isBlank() || destination == null || destination.isBlank()
+                || startStr == null || endStr == null || budgetVal == null) {
+            throw new IllegalArgumentException("name, destination, startDate, endDate, and budget are required");
+        }
+        if (budgetVal < 0) {
+            throw new IllegalArgumentException("Budget cannot be negative");
+        }
+        LocalDate start = LocalDate.parse(startStr);
+        LocalDate end = LocalDate.parse(endStr);
+        if (end.isBefore(start)) {
+            throw new IllegalArgumentException("endDate cannot be before startDate");
+        }
         Trip trip = new Trip();
-        trip.setName(JsonUtil.getString(body, "name"));
-        trip.setDestination(JsonUtil.getString(body, "destination"));
-        trip.setStartDate(LocalDate.parse(JsonUtil.getString(body, "startDate")));
-        trip.setEndDate(LocalDate.parse(JsonUtil.getString(body, "endDate")));
-        trip.setBudget(BigDecimal.valueOf(JsonUtil.getDouble(body, "budget")));
+        trip.setName(name.trim());
+        trip.setDestination(destination.trim());
+        trip.setStartDate(start);
+        trip.setEndDate(end);
+        trip.setBudget(BigDecimal.valueOf(budgetVal));
         trip.setMaxMembers(JsonUtil.getInt(body, "maxMembers") != null ? JsonUtil.getInt(body, "maxMembers") : 20);
         trip.setDescription(JsonUtil.getString(body, "description"));
         trip.setCurrency(JsonUtil.getString(body, "currency") != null ? JsonUtil.getString(body, "currency") : "INR");

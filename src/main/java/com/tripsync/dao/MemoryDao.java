@@ -43,6 +43,15 @@ public class MemoryDao {
         return memories;
     }
 
+    public boolean belongsToTrip(long memoryId, long tripId) throws SQLException {
+        Integer cnt = JdbcUtil.queryOne(
+                "SELECT COUNT(*) AS cnt FROM memories WHERE id = ? AND trip_id = ?",
+                rs -> rs.getInt("cnt"),
+                memoryId, tripId
+        );
+        return cnt != null && cnt > 0;
+    }
+
     public long create(Memory memory) throws SQLException {
         return JdbcUtil.insert(
                 "INSERT INTO memories (trip_id, user_id, caption, memory_date, location) VALUES (?, ?, ?, ?, ?)",

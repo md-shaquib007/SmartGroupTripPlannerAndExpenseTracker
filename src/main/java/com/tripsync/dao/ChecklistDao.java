@@ -32,6 +32,15 @@ public class ChecklistDao {
         return items;
     }
 
+    public boolean belongsToTrip(long itemId, long tripId) throws SQLException {
+        Integer cnt = JdbcUtil.queryOne(
+                "SELECT COUNT(*) AS cnt FROM checklist_items WHERE id = ? AND trip_id = ?",
+                rs -> rs.getInt("cnt"),
+                itemId, tripId
+        );
+        return cnt != null && cnt > 0;
+    }
+
     public long create(ChecklistItem item) throws SQLException {
         return JdbcUtil.insert(
                 "INSERT INTO checklist_items (trip_id, item_name, category, created_by) VALUES (?, ?, ?, ?)",

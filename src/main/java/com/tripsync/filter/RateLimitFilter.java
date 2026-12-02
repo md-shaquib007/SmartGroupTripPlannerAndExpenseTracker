@@ -70,13 +70,6 @@ public class RateLimitFilter implements Filter {
     }
 
     private String getClientIp(HttpServletRequest req) {
-        String xForwardedFor = req.getHeader("X-Forwarded-For");
-        if (xForwardedFor != null && !xForwardedFor.isBlank()) {
-            String candidate = xForwardedFor.split(",")[0].trim();
-            if (candidate.length() <= 45 && candidate.matches("^[a-fA-F0-9:.]+$")) {
-                return candidate;
-            }
-        }
         String remoteAddr = req.getRemoteAddr();
         return remoteAddr != null ? remoteAddr : "unknown";
     }

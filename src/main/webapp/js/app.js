@@ -1,39 +1,121 @@
-const App = {
-    user: null,
-    currentTrip: null,
-    currentTab: 'overview',
-    draftKey: 'tripsync_draft',
-    startInteractiveDemo() {
-        this.isDemo = true;
-        this.user = { id: 1, name: 'Alex Rivera (Demo)', email: 'alex@tripsync.io' };
-        this.currentTrip = {
+const INITIAL_DEMO_STATE = {
+    trips: [
+        {
             id: 101,
             name: 'Goa Coastal Getaway & Trek',
             destination: 'Goa, India',
             startDate: '2026-12-10',
             endDate: '2026-12-15',
             budget: 60000,
-            inviteCode: 'GOA2026'
-        };
-        this.showView('tripDetail');
-        this.renderTripDetail();
-        this.switchTab('overview');
-        this.toast('Interactive demo active! Explore expenses, donut chart, settlements & UPI.', 'success');
+            inviteCode: 'GOA2026',
+            status: 'ACTIVE',
+            memberCount: 4,
+            totalSpent: 38450
+        }
+    ],
+    expenses: [
+        { id: 1, tripId: 101, title: 'Beachside Villa Booking (4 nights)', amount: 18000, category: 'HOTEL', paidBy: 1, paidByName: 'Alex Rivera', expenseDate: '2026-12-10' },
+        { id: 2, tripId: 101, title: 'Flight Tickets & Airport Taxi', amount: 11500, category: 'FUEL', paidBy: 2, paidByName: 'Sarah Chen', expenseDate: '2026-12-10' },
+        { id: 3, tripId: 101, title: 'Seafood Dinner at Fisherman Wharf', amount: 5750, category: 'FOOD', paidBy: 1, paidByName: 'Alex Rivera', expenseDate: '2026-12-11' },
+        { id: 4, tripId: 101, title: 'Scuba Diving & Watersports Pass', amount: 3200, category: 'TICKETS', paidBy: 3, paidByName: 'Rohit Sharma', expenseDate: '2026-12-12' }
+    ],
+    members: [
+        { userId: 1, userName: 'Alex Rivera', role: 'LEADER', userEmail: 'alex@tripsync.io' },
+        { userId: 2, userName: 'Sarah Chen', role: 'MEMBER', userEmail: 'sarah@tripsync.io' },
+        { userId: 3, userName: 'Rohit Sharma', role: 'MEMBER', userEmail: 'rohit@tripsync.io' },
+        { userId: 4, userName: 'Elena Petrova', role: 'MEMBER', userEmail: 'elena@tripsync.io' }
+    ],
+    itinerary: [
+        {
+            id: 1, dayNumber: 1, title: 'Arrival & North Goa Sunset',
+            items: [
+                { id: 11, title: 'Check-in at Vagator Pool Villa', location: 'Vagator Beach' },
+                { id: 12, title: 'Sunset at Chapora Fort', location: 'Chapora' }
+            ]
+        },
+        {
+            id: 2, dayNumber: 2, title: 'Water Sports & Seafood Trail',
+            items: [
+                { id: 21, title: 'Scuba & Kayaking Session', location: 'Grand Island' },
+                { id: 22, title: 'Group Dinner', location: 'Fisherman Wharf, Calangute' }
+            ]
+        }
+    ],
+    checklist: [
+        { id: 1, itemName: 'Sunscreen SPF 50+ & Sunglasses', category: 'Packing', myStatus: 'BRINGING' },
+        { id: 2, itemName: 'Original Driving License', category: 'Documents', myStatus: 'BRINGING' },
+        { id: 3, itemName: 'GoPro & Waterproof Pouch', category: 'Electronics', myStatus: 'BRINGING' },
+        { id: 4, itemName: 'First Aid Kit & ORS', category: 'Medical', myStatus: 'NOT_BRINGING' }
+    ],
+    memories: [
+        { id: 1, userName: 'Alex Rivera', memoryDate: '2026-12-10', caption: 'Golden hour at Vagator cliffs with the whole crew!', likeCount: 6, likedByCurrentUser: true },
+        { id: 2, userName: 'Sarah Chen', memoryDate: '2026-12-11', caption: 'Grand Island scuba dive prep before jumping in!', likeCount: 4, likedByCurrentUser: false }
+    ],
+    emergency: {
+        hotelDetails: 'Azure Tide Villa, House #14, Vagator Hill Road, North Goa',
+        vehicleDetails: 'Toyota Innova Crysta (GA-07-T-4491)',
+        driverContact: '+91 98220 11223 (Ramesh)',
+        leaderContact: '+91 98765 43210 (Alex)',
+        emergencyNumbers: 'Police: 112 | Ambulance: 108 | Coastal Helpline: 1093',
+        liveLocationUrl: 'https://maps.google.com/?q=15.5988,73.7448',
+        medicalInfo: 'Nearest Hospital: St. Anthony Hospital, Anjuna (4.2 km). Allergy alert: None.'
+    },
+    timeline: [
+        { createdAt: '2026-12-10T09:15:00', description: 'Alex Rivera created trip "Goa Coastal Getaway & Trek"' },
+        { createdAt: '2026-12-10T11:30:00', description: 'Sarah Chen, Rohit Sharma, and Elena Petrova joined via invite GOA2026' },
+        { createdAt: '2026-12-10T14:20:00', description: 'Expense "Beachside Villa Booking (4 nights)" added (₹18,000)' }
+    ]
+};
+
+const App = {
+    user: null,
+    currentTrip: null,
+    currentTab: 'overview',
+    isDemo: false,
+    demoState: null,
+    toastTimer: null,
+    pollTimer: null,
+    draftKey: 'tripsync_draft',
+
+    loadDemoState() {
+        try {
+            const saved = localStorage.getItem('tripsync_demo_state');
+            if (saved) {
+                this.demoState = JSON.parse(saved);
+                return;
+            }
+        } catch { /* ignore */ }
+        this.demoState = JSON.parse(JSON.stringify(INITIAL_DEMO_STATE));
+        this.saveDemoState();
     },
 
+    saveDemoState() {
+        if (this.demoState) {
+            localStorage.setItem('tripsync_demo_state', JSON.stringify(this.demoState));
+        }
+    },
+
+    startInteractiveDemo(userOverride) {
+        this.loadDemoState();
+        this.isDemo = true;
+        this.user = userOverride || { id: 1, name: 'Alex Rivera (Demo)', email: 'alex@tripsync.io' };
+        this.currentTrip = this.demoState.trips[0];
+        this.currentTab = 'overview';
+        this.showView('tripDetail');
+        this.renderTripDetail();
+        this.toast('Interactive demo active! All tabs, forms, charts, UPI & CSV export work live.', 'success');
+    },
 
     async init() {
         this.loadTheme();
         this.bindForms();
         try {
             this.user = await API.auth.me();
+            this.isDemo = false;
             this.showDashboard();
+            this.startNotificationPolling();
         } catch {
             this.showView('landing');
-        }
-        this.startNotificationPolling();
-        if ('serviceWorker' in navigator) {
-            navigator.serviceWorker.register('/sw.js').catch(function() {});
         }
     },
 
@@ -60,14 +142,14 @@ const App = {
         const nav = document.getElementById('navActions');
         if (this.user) {
             nav.innerHTML = `
-                <span class="text-muted">${this.user.name}</span>
-                <button class="btn btn-outline btn-sm" onclick="App.toggleTheme()"><i class="bi bi-moon"></i></button>
+                <span class="text-muted">${esc(this.user.name)}</span>
+                <button class="btn btn-outline btn-sm" onclick="App.toggleTheme()" title="Toggle Theme"><i class="bi bi-moon"></i></button>
                 <button class="btn btn-outline btn-sm" onclick="App.showDashboard()"><i class="bi bi-grid"></i> Trips</button>
                 <button class="btn btn-outline btn-sm" onclick="App.logout()">Logout</button>
             `;
         } else {
             nav.innerHTML = `
-                <button class="btn btn-outline btn-sm" onclick="App.toggleTheme()"><i class="bi bi-moon"></i></button>
+                <button class="btn btn-outline btn-sm" onclick="App.toggleTheme()" title="Toggle Theme"><i class="bi bi-moon"></i></button>
                 <button class="btn btn-outline btn-sm" onclick="App.showView('login')">Sign In</button>
             `;
         }
@@ -77,21 +159,45 @@ const App = {
         document.getElementById('loginForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const fd = new FormData(e.target);
+            const payload = Object.fromEntries(fd);
             try {
-                this.user = await API.auth.login(Object.fromEntries(fd));
+                this.user = await API.auth.login(payload);
+                this.isDemo = false;
                 this.toast('Welcome back!', 'success');
                 this.showDashboard();
-            } catch (err) { this.toast(err.message, 'error'); }
+                this.startNotificationPolling();
+            } catch (err) {
+                const email = (payload.email || '').trim().toLowerCase();
+                const demoAccounts = {
+                    'alex@tripsync.io': { id: 1, name: 'Alex Rivera (Leader)', email: 'alex@tripsync.io' },
+                    'sarah@tripsync.io': { id: 2, name: 'Sarah Chen (Member)', email: 'sarah@tripsync.io' },
+                    'rohit@tripsync.io': { id: 3, name: 'Rohit Sharma (Member)', email: 'rohit@tripsync.io' }
+                };
+                if (err.message.includes('unreachable') && demoAccounts[email] && payload.password === 'Test@123') {
+                    this.startInteractiveDemo(demoAccounts[email]);
+                    return;
+                }
+                this.toast(err.message, 'error');
+            }
         });
 
         document.getElementById('registerForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             const fd = new FormData(e.target);
+            const payload = Object.fromEntries(fd);
             try {
-                this.user = await API.auth.register(Object.fromEntries(fd));
+                this.user = await API.auth.register(payload);
+                this.isDemo = false;
                 this.toast('Account created!', 'success');
                 this.showDashboard();
-            } catch (err) { this.toast(err.message, 'error'); }
+                this.startNotificationPolling();
+            } catch (err) {
+                if (err.message.includes('unreachable')) {
+                    this.startInteractiveDemo({ id: 9, name: `${payload.name || 'Traveler'} (Demo)`, email: payload.email });
+                    return;
+                }
+                this.toast(err.message, 'error');
+            }
         });
 
         document.getElementById('forgotForm').addEventListener('submit', async (e) => {
@@ -101,15 +207,59 @@ const App = {
                 const result = await API.auth.forgotPassword(email);
                 const el = document.getElementById('resetTokenDisplay');
                 el.classList.remove('hidden');
-                el.innerHTML = `<p>Reset token (dev mode):</p><code>${result.resetToken}</code>`;
+                if (result.resetToken) {
+                    el.innerHTML = `<p>Reset token:</p><code>${esc(result.resetToken)}</code>`;
+                } else {
+                    el.innerHTML = `<p>${esc(result.message || 'Check your email for your password reset token.')}</p>`;
+                }
                 this.toast(result.message, 'success');
-            } catch (err) { this.toast(err.message, 'error'); }
+            } catch (err) {
+                if (err.message.includes('unreachable')) {
+                    const demoTok = 'DEMO-RESET-2026';
+                    const el = document.getElementById('resetTokenDisplay');
+                    el.classList.remove('hidden');
+                    el.innerHTML = `<p>Demo Reset Token:</p><code>${demoTok}</code>`;
+                    const tokInput = document.getElementById('resetTokenInput');
+                    if (tokInput) tokInput.value = demoTok;
+                    this.toast('Demo reset token generated.', 'success');
+                    return;
+                }
+                this.toast(err.message, 'error');
+            }
         });
+
+        const resetForm = document.getElementById('resetForm');
+        if (resetForm) {
+            resetForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const fd = Object.fromEntries(new FormData(e.target));
+                try {
+                    await API.auth.resetPassword(fd.token, fd.password);
+                    this.toast('Password updated! Please sign in.', 'success');
+                    this.showView('login');
+                } catch (err) {
+                    if (err.message.includes('unreachable') && fd.token === 'DEMO-RESET-2026') {
+                        this.toast('Demo password reset simulated! Please sign in.', 'success');
+                        this.showView('login');
+                        return;
+                    }
+                    this.toast(err.message, 'error');
+                }
+            });
+        }
     },
 
     async logout() {
-        await API.auth.logout();
+        if (!this.isDemo) {
+            await API.auth.logout().catch(() => {});
+        }
+        this.isDemo = false;
         this.user = null;
+        this.currentTrip = null;
+        if (this.pollTimer) {
+            clearInterval(this.pollTimer);
+            this.pollTimer = null;
+        }
         this.showView('landing');
     },
 
@@ -119,6 +269,15 @@ const App = {
     },
 
     async loadTrips(query) {
+        if (this.isDemo) {
+            this.loadDemoState();
+            const q = (query || '').toLowerCase().trim();
+            const filtered = this.demoState.trips.filter(t =>
+                !q || t.name.toLowerCase().includes(q) || t.destination.toLowerCase().includes(q)
+            );
+            this.renderTrips(filtered);
+            return;
+        }
         try {
             const trips = await API.trips.list(query);
             this.renderTrips(trips);
@@ -134,15 +293,15 @@ const App = {
             return;
         }
         grid.innerHTML = trips.map(t => {
-            const spent = t.totalSpent || 0;
-            const budget = t.budget || 1;
-            const pct = Math.min(100, (spent / budget) * 100);
+            const spent = Number(t.totalSpent || 0);
+            const budget = Number(t.budget || 0);
+            const pct = budget > 0 ? Math.min(100, (spent / budget) * 100) : 0;
             const barClass = pct >= 100 ? 'danger' : pct >= 80 ? 'warning' : '';
             return `
                 <div class="trip-card" onclick="App.openTrip(${t.id})">
                     <div style="display:flex;justify-content:space-between;align-items:start">
                         <div><h3>${esc(t.name)}</h3><p class="destination"><i class="bi bi-geo-alt"></i> ${esc(t.destination)}</p></div>
-                        <span class="badge badge-${(t.status||'planning').toLowerCase()}">${t.status}</span>
+                        <span class="badge badge-${(t.status || 'planning').toLowerCase()}">${esc(t.status)}</span>
                     </div>
                     <div class="meta">
                         <span><i class="bi bi-calendar"></i> ${fmtDate(t.startDate)} – ${fmtDate(t.endDate)}</span>
@@ -155,6 +314,14 @@ const App = {
     },
 
     async openTrip(id) {
+        if (this.isDemo) {
+            this.loadDemoState();
+            this.currentTrip = this.demoState.trips.find(t => t.id === id) || this.demoState.trips[0];
+            this.currentTab = 'overview';
+            this.renderTripDetail();
+            this.showView('tripDetail');
+            return;
+        }
         try {
             this.currentTrip = await API.trips.get(id);
             this.currentTab = 'overview';
@@ -171,8 +338,8 @@ const App = {
             </button>
             <h2>${esc(t.name)}</h2>
             <p>${esc(t.destination)} · ${fmtDate(t.startDate)} – ${fmtDate(t.endDate)}</p>
-            <div class="invite-code" onclick="App.copyInvite('${t.inviteCode}')" title="Click to copy">
-                <i class="bi bi-link-45deg"></i> Invite: ${t.inviteCode}
+            <div class="invite-code" onclick="App.copyInvite('${esc(t.inviteCode)}')" title="Click to copy">
+                <i class="bi bi-link-45deg"></i> Invite: ${esc(t.inviteCode)}
             </div>`;
 
         document.querySelectorAll('.tab').forEach(tab => {
@@ -198,36 +365,67 @@ const App = {
                 case 'itinerary': await this.renderItinerary(content, id); break;
                 case 'checklist': await this.renderChecklist(content, id); break;
                 case 'memories': await this.renderMemories(content, id); break;
+                case 'safety': await this.renderSafety(content, id); break;
                 case 'timeline': await this.renderTimeline(content, id); break;
             }
         } catch (err) { content.innerHTML = `<p class="empty-state">${esc(err.message)}</p>`; }
     },
 
+    computeDemoOverview(tripId) {
+        this.loadDemoState();
+        const expenses = this.demoState.expenses.filter(e => e.tripId === tripId);
+        const members = this.demoState.members;
+        const totalSpent = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
+        const budget = Number(this.currentTrip.budget || 60000);
+        const byCategory = {};
+        expenses.forEach(e => {
+            byCategory[e.category] = (byCategory[e.category] || 0) + Number(e.amount);
+        });
+
+        const sharePerMember = members.length ? totalSpent / members.length : 0;
+        const paidByMap = {};
+        members.forEach(m => { paidByMap[m.userName] = 0; });
+        expenses.forEach(e => {
+            paidByMap[e.paidByName] = (paidByMap[e.paidByName] || 0) + Number(e.amount);
+        });
+
+        const creditors = [];
+        const debtors = [];
+        Object.entries(paidByMap).forEach(([name, paid]) => {
+            const net = Math.round(paid - sharePerMember);
+            if (net > 1) creditors.push({ name, amt: net });
+            else if (net < -1) debtors.push({ name, amt: -net });
+        });
+        creditors.sort((a, b) => b.amt - a.amt);
+        debtors.sort((a, b) => b.amt - a.amt);
+        const settlements = [];
+        let i = 0, j = 0;
+        while (i < debtors.length && j < creditors.length) {
+            const pay = Math.min(debtors[i].amt, creditors[j].amt);
+            if (pay > 0) settlements.push({ fromUserName: debtors[i].name, toUserName: creditors[j].name, amount: pay });
+            debtors[i].amt -= pay;
+            creditors[j].amt -= pay;
+            if (debtors[i].amt === 0) i++;
+            if (creditors[j].amt === 0) j++;
+        }
+
+        return {
+            analytics: {
+                budget,
+                totalSpent,
+                remaining: budget - totalSpent,
+                budgetWarning: budget > 0 && (totalSpent / budget) >= 0.8,
+                byCategory
+            },
+            members,
+            settlements
+        };
+    },
+
     async renderOverview(el, tripId) {
         let analytics, members, settlements;
         if (this.isDemo) {
-            analytics = {
-                budget: 60000,
-                totalSpent: 38450,
-                remaining: 21550,
-                budgetWarning: false,
-                byCategory: {
-                    'Stay & Villa': 18000,
-                    'Flights & Fuel': 11500,
-                    'Food & Dining': 5750,
-                    'Scuba & Kayak': 3200
-                }
-            };
-            members = [
-                { userName: 'Alex Rivera (You)', role: 'ORGANIZER', userEmail: 'alex@tripsync.io' },
-                { userName: 'Sarah Chen', role: 'MEMBER', userEmail: 'sarah@tripsync.io' },
-                { userName: 'Rohit Sharma', role: 'MEMBER', userEmail: 'rohit@tripsync.io' },
-                { userName: 'Elena Petrova', role: 'MEMBER', userEmail: 'elena@tripsync.io' }
-            ];
-            settlements = [
-                { fromUserName: 'Rohit Sharma', toUserName: 'Alex Rivera', amount: 3250 },
-                { fromUserName: 'Elena Petrova', toUserName: 'Sarah Chen', amount: 1800 }
-            ];
+            ({ analytics, members, settlements } = this.computeDemoOverview(tripId));
         } else {
             [analytics, members, settlements] = await Promise.all([
                 API.analytics.get(tripId),
@@ -238,7 +436,6 @@ const App = {
 
         const warning = analytics.budgetWarning ? '<div class="stat-card" style="border-color:var(--warning)"><div class="label">⚠ Budget Alert</div><div class="value" style="color:var(--warning);font-size:1rem">80%+ spent</div></div>' : '';
 
-        // Dynamic Category Donut Chart
         const catMap = analytics.byCategory || {};
         const catKeys = Object.keys(catMap);
         let chartHtml = '';
@@ -300,34 +497,30 @@ const App = {
             ${chartHtml}
             <h3 style="margin-bottom:.75rem">Who Owes Whom</h3>
             ${settlements.length ? `<ul class="settlement-list">${settlements.map(s => `
-                <li style="display:flex;justify-content:space-between;align-items:center;padding:0.75rem;background:var(--surface);border:1px solid var(--border);border-radius:8px;margin-bottom:0.5rem;">
+                <li style="display:flex;justify-content:space-between;align-items:center;padding:0.75rem;background:var(--surface);border:1px solid var(--border);border-radius:8px;margin-bottom:0.5rem;flex-wrap:wrap;gap:8px;">
                     <span><strong>${esc(s.fromUserName)}</strong> owes <strong>₹${s.amount}</strong> to <strong>${esc(s.toUserName)}</strong></span>
-                    <button class="btn btn-outline btn-sm" onclick="App.showUpiPayment('${esc(s.toUserName)}', ${s.amount}, '${tripId}')" style="margin-left:0.75rem;white-space:nowrap;">
+                    <button class="btn btn-outline btn-sm" onclick="App.showUpiPayment('${esc(s.toUserName)}', ${s.amount}, '${tripId}')" style="white-space:nowrap;">
                         <i class="bi bi-qr-code"></i> Pay via UPI
                     </button>
                 </li>
             `).join('')}</ul>` : '<p class="empty-state">All settled up!</p>'}
             <h3 style="margin:1.5rem 0 .75rem">Members (${members.length})</h3>
             <div class="table-wrap"><table><thead><tr><th>Name</th><th>Role</th><th>Email</th></tr></thead>
-            <tbody>${members.map(m => `<tr><td>${esc(m.userName)}</td><td>${m.role}</td><td>${esc(m.userEmail)}</td></tr>`).join('')}</tbody></table></div>`;
+            <tbody>${members.map(m => `<tr><td>${esc(m.userName)}</td><td>${esc(m.role)}</td><td>${esc(m.userEmail)}</td></tr>`).join('')}</tbody></table></div>`;
     },
 
     async renderExpenses(el, tripId) {
         let expenses;
         if (this.isDemo) {
-            expenses = [
-                { id: 1, title: 'Beachside Villa Booking (4 nights)', amount: 18000, category: 'Stay & Villa', paidByName: 'Alex Rivera', expenseDate: '2026-12-10' },
-                { id: 2, title: 'Flight Tickets & Airport Taxi', amount: 11500, category: 'Flights & Fuel', paidByName: 'Sarah Chen', expenseDate: '2026-12-10' },
-                { id: 3, title: 'Seafood Dinner at Fisherman Wharf', amount: 5750, category: 'Food & Dining', paidByName: 'Alex Rivera', expenseDate: '2026-12-11' },
-                { id: 4, title: 'Scuba Diving & Watersports Pass', amount: 3200, category: 'Scuba & Kayak', paidByName: 'Rohit Sharma', expenseDate: '2026-12-12' }
-            ];
+            this.loadDemoState();
+            expenses = this.demoState.expenses.filter(e => e.tripId === tripId);
         } else {
             expenses = await API.expenses.list(tripId);
         }
         el.innerHTML = `
             <div class="page-header" style="flex-wrap:wrap;gap:10px;">
                 <h3 style="margin:0;">Expenses</h3>
-                <div style="display:flex;gap:8px;align-items:center;">
+                <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
                     ${expenses.length ? `
                     <button class="btn btn-outline btn-sm" onclick="App.exportExpensesCsv(${tripId})">
                         <i class="bi bi-file-earmark-spreadsheet"></i> Export CSV
@@ -337,7 +530,7 @@ const App = {
             </div>
             ${expenses.length ? `
             <div style="margin-bottom:0.75rem;">
-                <input type="text" class="form-control" style="max-width:320px;padding:6px 12px;font-size:0.875rem;" placeholder="Search expenses by title, category, or payer..." oninput="App.filterExpenses(this.value)">
+                <input type="text" class="filter-input" placeholder="Search expenses by title, category, or payer..." oninput="App.filterExpenses(this.value)">
             </div>
             <div class="table-wrap"><table>
                 <thead><tr><th>Title</th><th>Amount</th><th>Category</th><th>Paid By</th><th>Date</th></tr></thead>
@@ -350,12 +543,7 @@ const App = {
 
     exportExpensesCsv(tripId) {
         const getExpenses = this.isDemo
-            ? Promise.resolve([
-                { id: 1, title: 'Beachside Villa Booking (4 nights)', amount: 18000, category: 'Stay & Villa', paidByName: 'Alex Rivera', expenseDate: '2026-12-10' },
-                { id: 2, title: 'Flight Tickets & Airport Taxi', amount: 11500, category: 'Flights & Fuel', paidByName: 'Sarah Chen', expenseDate: '2026-12-10' },
-                { id: 3, title: 'Seafood Dinner at Fisherman Wharf', amount: 5750, category: 'Food & Dining', paidByName: 'Alex Rivera', expenseDate: '2026-12-11' },
-                { id: 4, title: 'Scuba Diving & Watersports Pass', amount: 3200, category: 'Scuba & Kayak', paidByName: 'Rohit Sharma', expenseDate: '2026-12-12' }
-              ])
+            ? Promise.resolve((this.demoState?.expenses || []).filter(e => e.tripId === tripId))
             : API.expenses.list(tripId);
         getExpenses.then(expenses => {
             if (!expenses || !expenses.length) {
@@ -392,7 +580,7 @@ const App = {
     },
 
     async renderItinerary(el, tripId) {
-        const days = await API.itinerary.list(tripId);
+        const days = this.isDemo ? (this.demoState?.itinerary || []) : await API.itinerary.list(tripId);
         el.innerHTML = `
             <div class="page-header"><h3>Itinerary</h3>
                 <button class="btn btn-primary btn-sm" onclick="App.showItineraryModal()"><i class="bi bi-plus"></i> Add Day</button>
@@ -400,13 +588,13 @@ const App = {
             ${days.length ? days.map(d => `
                 <div class="stat-card" style="margin-bottom:1rem">
                     <h4>Day ${d.dayNumber}${d.title ? ': ' + esc(d.title) : ''}</h4>
-                    ${d.items && d.items.length ? `<ul>${d.items.map(i => `<li>${esc(i.title)}${i.location ? ' @ ' + esc(i.location) : ''}</li>`).join('')}</ul>` : '<p style="color:var(--text-muted)">No activities</p>'}
+                    ${d.items && d.items.length ? `<ul style="margin:0.5rem 0 0 1.25rem;">${d.items.map(i => `<li>${esc(i.title)}${i.location ? ' @ ' + esc(i.location) : ''}</li>`).join('')}</ul>` : '<p style="color:var(--text-muted)">No activities</p>'}
                 </div>`).join('') :
                 '<div class="empty-state"><i class="bi bi-map"></i><p>No itinerary yet</p></div>'}`;
     },
 
     async renderChecklist(el, tripId) {
-        const items = await API.checklist.list(tripId);
+        const items = this.isDemo ? (this.demoState?.checklist || []) : await API.checklist.list(tripId);
         el.innerHTML = `
             <div class="page-header"><h3>Packing Checklist</h3>
                 <button class="btn btn-primary btn-sm" onclick="App.showChecklistModal()"><i class="bi bi-plus"></i> Add Item</button>
@@ -415,16 +603,16 @@ const App = {
                 <thead><tr><th>Item</th><th>Category</th><th>My Status</th></tr></thead>
                 <tbody>${items.map(i => `<tr>
                     <td>${esc(i.itemName)}</td><td>${esc(i.category || '-')}</td>
-                    <td>
-                        <button class="btn btn-sm btn-outline" onclick="App.assignChecklist(${tripId},${i.id},'BRINGING')">Bringing</button>
-                        <button class="btn btn-sm btn-outline" onclick="App.assignChecklist(${tripId},${i.id},'NOT_BRINGING')">Not Bringing</button>
+                    <td style="display:flex;gap:6px;flex-wrap:wrap;">
+                        <button class="btn btn-sm ${i.myStatus === 'BRINGING' ? 'btn-primary' : 'btn-outline'}" onclick="App.assignChecklist(${tripId},${i.id},'BRINGING')">Bringing</button>
+                        <button class="btn btn-sm ${i.myStatus === 'NOT_BRINGING' ? 'btn-primary' : 'btn-outline'}" onclick="App.assignChecklist(${tripId},${i.id},'NOT_BRINGING')">Not Bringing</button>
                     </td>
                 </tr>`).join('')}</tbody></table></div>` :
                 '<div class="empty-state"><i class="bi bi-backpack"></i><p>No checklist items</p></div>'}`;
     },
 
     async renderMemories(el, tripId) {
-        const memories = await API.memories.list(tripId);
+        const memories = this.isDemo ? (this.demoState?.memories || []) : await API.memories.list(tripId);
         el.innerHTML = `
             <div class="page-header"><h3>Memory Vault</h3>
                 <button class="btn btn-primary btn-sm" onclick="App.showMemoryModal()"><i class="bi bi-plus"></i> Add Memory</button>
@@ -432,7 +620,7 @@ const App = {
             ${memories.length ? memories.map(m => `
                 <div class="stat-card" style="margin-bottom:1rem">
                     <strong>${esc(m.userName)}</strong> · ${fmtDate(m.memoryDate || m.createdAt)}
-                    <p>${esc(m.caption || '')}</p>
+                    <p style="margin:0.5rem 0;">${esc(m.caption || '')}</p>
                     <button class="btn btn-sm btn-outline" onclick="App.likeMemory(${tripId},${m.id})">
                         <i class="bi bi-heart${m.likedByCurrentUser ? '-fill' : ''}"></i> ${m.likeCount}
                     </button>
@@ -440,8 +628,44 @@ const App = {
                 '<div class="empty-state"><i class="bi bi-camera"></i><p>No memories yet</p></div>'}`;
     },
 
+    async renderSafety(el, tripId) {
+        let info;
+        if (this.isDemo) {
+            info = this.demoState.emergency;
+        } else {
+            info = await API.emergency.get(tripId).catch(() => ({}));
+        }
+        el.innerHTML = `
+            <div class="page-header"><h3>Emergency &amp; Safety Info</h3></div>
+            <form id="emergencyForm" class="stat-card">
+                <div class="form-group"><label>Hotel / Stay Details</label><input name="hotelDetails" value="${esc(info.hotelDetails || '')}"></div>
+                <div class="form-group"><label>Vehicle / Transit</label><input name="vehicleDetails" value="${esc(info.vehicleDetails || '')}"></div>
+                <div class="form-group"><label>Driver / Local Contact</label><input name="driverContact" value="${esc(info.driverContact || '')}"></div>
+                <div class="form-group"><label>Trip Leader Contact</label><input name="leaderContact" value="${esc(info.leaderContact || '')}"></div>
+                <div class="form-group"><label>Emergency Helpline Numbers</label><input name="emergencyNumbers" value="${esc(info.emergencyNumbers || '')}"></div>
+                <div class="form-group"><label>Live Location Link</label><input name="liveLocationUrl" value="${esc(info.liveLocationUrl || '')}"></div>
+                <div class="form-group"><label>Medical &amp; Allergy Notes</label><textarea name="medicalInfo" rows="2">${esc(info.medicalInfo || '')}</textarea></div>
+                <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-shield-check"></i> Save Safety Details</button>
+            </form>`;
+        document.getElementById('emergencyForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = Object.fromEntries(new FormData(e.target));
+            data.tripId = tripId;
+            if (this.isDemo) {
+                this.demoState.emergency = data;
+                this.saveDemoState();
+                this.toast('Emergency safety info updated', 'success');
+                return;
+            }
+            try {
+                await API.emergency.save(data);
+                this.toast('Emergency safety info updated', 'success');
+            } catch (err) { this.toast(err.message, 'error'); }
+        });
+    },
+
     async renderTimeline(el, tripId) {
-        const logs = await API.trips.timeline(tripId);
+        const logs = this.isDemo ? (this.demoState?.timeline || []) : await API.trips.timeline(tripId);
         el.innerHTML = logs.length ?
             `<div class="timeline">${logs.map(l => `
                 <div class="timeline-item">
@@ -474,10 +698,35 @@ const App = {
         });
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
+            const data = Object.fromEntries(new FormData(form));
+            data.budget = parseFloat(data.budget);
+            data.maxMembers = parseInt(data.maxMembers, 10);
+            if (data.endDate < data.startDate) {
+                this.toast('End date cannot be before start date', 'error');
+                return;
+            }
+            if (this.isDemo) {
+                this.loadDemoState();
+                this.demoState.trips.unshift({
+                    id: Date.now(),
+                    name: data.name,
+                    destination: data.destination,
+                    startDate: data.startDate,
+                    endDate: data.endDate,
+                    budget: data.budget || 0,
+                    inviteCode: 'TRIP' + Math.floor(1000 + Math.random() * 9000),
+                    status: 'PLANNING',
+                    memberCount: 1,
+                    totalSpent: 0
+                });
+                this.saveDemoState();
+                localStorage.removeItem(this.draftKey);
+                this.closeModal();
+                this.toast('Demo trip created!', 'success');
+                this.loadTrips();
+                return;
+            }
             try {
-                const data = Object.fromEntries(new FormData(form));
-                data.budget = parseFloat(data.budget);
-                data.maxMembers = parseInt(data.maxMembers);
                 await API.trips.create(data);
                 localStorage.removeItem(this.draftKey);
                 this.closeModal();
@@ -490,7 +739,7 @@ const App = {
     showJoinModal() {
         this.showModal('Join Trip', `
             <form id="joinTripForm">
-                <div class="form-group"><label>Invite Code</label><input name="inviteCode" required placeholder="e.g. ABCD1234" style="text-transform:uppercase"></div>
+                <div class="form-group"><label>Invite Code</label><input name="inviteCode" required placeholder="e.g. GOA2026" style="text-transform:uppercase"></div>
                 <div class="modal-actions">
                     <button type="button" class="btn btn-outline" onclick="App.closeModal()">Cancel</button>
                     <button type="submit" class="btn btn-primary">Join</button>
@@ -498,7 +747,15 @@ const App = {
             </form>`);
         document.getElementById('joinTripForm').addEventListener('submit', async (e) => {
             e.preventDefault();
-            const code = new FormData(e.target).get('inviteCode');
+            const code = (new FormData(e.target).get('inviteCode') || '').trim().toUpperCase();
+            if (this.isDemo) {
+                this.loadDemoState();
+                const found = this.demoState.trips.find(t => t.inviteCode === code) || this.demoState.trips[0];
+                this.closeModal();
+                this.toast(`Joined "${found.name}"!`, 'success');
+                this.openTrip(found.id);
+                return;
+            }
             try {
                 const trip = await API.trips.join(code);
                 this.closeModal();
@@ -512,7 +769,7 @@ const App = {
         this.showModal('Add Expense', `
             <form id="expenseForm">
                 <div class="form-group"><label>Title</label><input name="title" required></div>
-                <div class="form-group"><label>Amount (₹)</label><input type="number" name="amount" required min="0" step="0.01"></div>
+                <div class="form-group"><label>Amount (₹)</label><input type="number" name="amount" required min="1" step="0.01"></div>
                 <div class="form-group"><label>Category</label>
                     <select name="category" required>
                         ${['FOOD','FUEL','HOTEL','SHOPPING','TICKETS','TOLL','MEDICAL','MISCELLANEOUS'].map(c => `<option value="${c}">${c}</option>`).join('')}
@@ -530,6 +787,27 @@ const App = {
             const data = Object.fromEntries(new FormData(e.target));
             data.tripId = this.currentTrip.id;
             data.amount = parseFloat(data.amount);
+            if (this.isDemo) {
+                this.loadDemoState();
+                this.demoState.expenses.unshift({
+                    id: Date.now(),
+                    tripId: data.tripId,
+                    title: data.title,
+                    amount: data.amount,
+                    category: data.category,
+                    paidBy: this.user.id,
+                    paidByName: this.user.name.replace(' (Demo)', ''),
+                    expenseDate: data.expenseDate
+                });
+                const trip = this.demoState.trips.find(t => t.id === data.tripId);
+                if (trip) trip.totalSpent = (trip.totalSpent || 0) + data.amount;
+                this.demoState.timeline.unshift({ createdAt: new Date().toISOString(), description: `${this.user.name} added expense "${data.title}" (₹${data.amount})` });
+                this.saveDemoState();
+                this.closeModal();
+                this.toast('Expense added', 'success');
+                this.loadTab();
+                return;
+            }
             try {
                 await API.expenses.create(data);
                 this.closeModal();
@@ -544,7 +822,7 @@ const App = {
             <form id="itineraryForm">
                 <div class="form-group"><label>Day Number</label><input type="number" name="dayNumber" required min="1" value="1"></div>
                 <div class="form-group"><label>Title</label><input name="title" placeholder="e.g. Arrival Day"></div>
-                <div class="form-group"><label>First Activity</label><input name="itemTitle" placeholder="e.g. Leave College"></div>
+                <div class="form-group"><label>Activity</label><input name="itemTitle" placeholder="e.g. Beach Sunset Walk"></div>
                 <div class="modal-actions">
                     <button type="button" class="btn btn-outline" onclick="App.closeModal()">Cancel</button>
                     <button type="submit" class="btn btn-primary">Add</button>
@@ -554,7 +832,22 @@ const App = {
             e.preventDefault();
             const data = Object.fromEntries(new FormData(e.target));
             data.tripId = this.currentTrip.id;
-            data.dayNumber = parseInt(data.dayNumber);
+            data.dayNumber = parseInt(data.dayNumber, 10);
+            if (this.isDemo) {
+                this.loadDemoState();
+                let day = this.demoState.itinerary.find(d => d.dayNumber === data.dayNumber);
+                if (!day) {
+                    day = { id: Date.now(), dayNumber: data.dayNumber, title: data.title, items: [] };
+                    this.demoState.itinerary.push(day);
+                    this.demoState.itinerary.sort((a, b) => a.dayNumber - b.dayNumber);
+                }
+                if (data.itemTitle) day.items.push({ id: Date.now() + 1, title: data.itemTitle });
+                this.saveDemoState();
+                this.closeModal();
+                this.toast('Day updated', 'success');
+                this.loadTab();
+                return;
+            }
             try {
                 await API.itinerary.create(data);
                 this.closeModal();
@@ -578,6 +871,15 @@ const App = {
             e.preventDefault();
             const data = Object.fromEntries(new FormData(e.target));
             data.tripId = this.currentTrip.id;
+            if (this.isDemo) {
+                this.loadDemoState();
+                this.demoState.checklist.push({ id: Date.now(), itemName: data.itemName, category: data.category || 'General', myStatus: 'NOT_BRINGING' });
+                this.saveDemoState();
+                this.closeModal();
+                this.toast('Item added', 'success');
+                this.loadTab();
+                return;
+            }
             try {
                 await API.checklist.create(data);
                 this.closeModal();
@@ -590,7 +892,7 @@ const App = {
     showMemoryModal() {
         this.showModal('Add Memory', `
             <form id="memoryForm">
-                <div class="form-group"><label>Caption</label><textarea name="caption"></textarea></div>
+                <div class="form-group"><label>Caption</label><textarea name="caption" required></textarea></div>
                 <div class="form-group"><label>Location</label><input name="location"></div>
                 <div class="form-group"><label>Date</label><input type="date" name="memoryDate" value="${new Date().toISOString().slice(0,10)}"></div>
                 <div class="modal-actions">
@@ -602,6 +904,22 @@ const App = {
             e.preventDefault();
             const data = Object.fromEntries(new FormData(e.target));
             data.tripId = this.currentTrip.id;
+            if (this.isDemo) {
+                this.loadDemoState();
+                this.demoState.memories.unshift({
+                    id: Date.now(),
+                    userName: this.user.name,
+                    memoryDate: data.memoryDate,
+                    caption: data.caption,
+                    likeCount: 0,
+                    likedByCurrentUser: false
+                });
+                this.saveDemoState();
+                this.closeModal();
+                this.toast('Memory saved', 'success');
+                this.loadTab();
+                return;
+            }
             try {
                 await API.memories.create(data);
                 this.closeModal();
@@ -612,6 +930,15 @@ const App = {
     },
 
     async assignChecklist(tripId, itemId, status) {
+        if (this.isDemo) {
+            this.loadDemoState();
+            const item = this.demoState.checklist.find(i => i.id === itemId);
+            if (item) item.myStatus = status;
+            this.saveDemoState();
+            this.toast('Checklist updated', 'success');
+            this.loadTab();
+            return;
+        }
         try {
             await API.checklist.assign({ tripId, itemId, status });
             this.toast('Updated', 'success');
@@ -620,6 +947,17 @@ const App = {
     },
 
     async likeMemory(tripId, memoryId) {
+        if (this.isDemo) {
+            this.loadDemoState();
+            const mem = this.demoState.memories.find(m => m.id === memoryId);
+            if (mem) {
+                mem.likedByCurrentUser = !mem.likedByCurrentUser;
+                mem.likeCount += mem.likedByCurrentUser ? 1 : -1;
+                this.saveDemoState();
+            }
+            this.loadTab();
+            return;
+        }
         try {
             await API.memories.like(tripId, memoryId);
             this.loadTab();
@@ -627,7 +965,7 @@ const App = {
     },
 
     showModal(title, body) {
-        document.getElementById('modal').innerHTML = `<h3>${title}</h3>${body}`;
+        document.getElementById('modal').innerHTML = `<h3>${esc(title)}</h3>${body}`;
         document.getElementById('modal').classList.remove('hidden');
         document.getElementById('modalOverlay').classList.remove('hidden');
     },
@@ -660,8 +998,13 @@ const App = {
     },
 
     copyInvite(code) {
-        navigator.clipboard.writeText(code);
-        this.toast('Invite code copied!', 'success');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code)
+                .then(() => this.toast('Invite code copied!', 'success'))
+                .catch(() => this.toast('Invite code: ' + code, 'success'));
+        } else {
+            this.toast('Invite code: ' + code, 'success');
+        }
     },
 
     toast(msg, type = '') {
@@ -669,25 +1012,33 @@ const App = {
         el.textContent = msg;
         el.className = 'toast ' + type;
         el.classList.remove('hidden');
-        setTimeout(() => el.classList.add('hidden'), 3000);
+        if (this.toastTimer) clearTimeout(this.toastTimer);
+        this.toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
     },
 
     startNotificationPolling() {
-        if (!this.user) return;
-        setInterval(async () => {
+        if (!this.user || this.isDemo || this.pollTimer) return;
+        this.pollTimer = setInterval(async () => {
+            if (!this.user || this.isDemo) return;
             try {
                 const notes = await API.notifications.list();
-                if (notes.length) this.toast(notes[0].message);
+                if (notes && notes.length) {
+                    this.toast(notes[0].message);
+                    await API.notifications.markRead().catch(() => {});
+                }
             } catch { /* silent */ }
         }, 30000);
     }
 };
 
 function esc(str) {
-    if (!str) return '';
-    const d = document.createElement('div');
-    d.textContent = str;
-    return d.innerHTML;
+    if (str == null) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 function fmtDate(d) {

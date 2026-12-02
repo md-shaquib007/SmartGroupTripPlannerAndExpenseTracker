@@ -271,10 +271,10 @@ CREATE INDEX idx_memories_trip ON memories(trip_id);
 -- Sample Seed Data for Demonstrations & Testing
 -- ==========================================
 INSERT INTO users (id, name, email, password_hash, phone, email_verified) VALUES
-(1, 'Alex Mercer', 'alex@tripsync.io', '$2a$10$9lrpsZb7CwNq0PC.xG9UlOM8KuzBT0XyEHpebpZHBV1flipfksIZi', '+91 98765 43210', TRUE),
-(2, 'Sarah Chen', 'sarah@tripsync.io', '$2a$10$9lrpsZb7CwNq0PC.xG9UlOM8KuzBT0XyEHpebpZHBV1flipfksIZi', '+91 98765 43211', TRUE),
-(3, 'Rohit Verma', 'rohit@tripsync.io', '$2a$10$9lrpsZb7CwNq0PC.xG9UlOM8KuzBT0XyEHpebpZHBV1flipfksIZi', '+91 98765 43212', TRUE)
-ON DUPLICATE KEY UPDATE name=VALUES(name);
+(1, 'Alex Mercer', 'alex@tripsync.io', '$2a$10$Uau9m6k2IaSNSHPMZce1buqNWZbs8k5iatYdeHHXhamm3YXrnv3aG', '+91 98765 43210', TRUE),
+(2, 'Sarah Chen', 'sarah@tripsync.io', '$2a$10$Uau9m6k2IaSNSHPMZce1buqNWZbs8k5iatYdeHHXhamm3YXrnv3aG', '+91 98765 43211', TRUE),
+(3, 'Rohit Verma', 'rohit@tripsync.io', '$2a$10$Uau9m6k2IaSNSHPMZce1buqNWZbs8k5iatYdeHHXhamm3YXrnv3aG', '+91 98765 43212', TRUE)
+ON DUPLICATE KEY UPDATE name=VALUES(name), password_hash=VALUES(password_hash);
 
 INSERT INTO trips (id, name, destination, start_date, end_date, budget, currency, max_members, description, invite_code, leader_id, status) VALUES
 (1, 'Goa Coastal Roadtrip & Beach Getaway', 'Goa, India', '2026-12-15', '2026-12-20', 45000.00, 'INR', 6, 'Annual reunion roadtrip exploring North and South Goa beaches, water sports, and beach shacks.', 'GOA2026X', 1, 'ACTIVE')
@@ -300,10 +300,21 @@ INSERT INTO expense_splits (expense_id, user_id, share_amount) VALUES
 (4, 1, 1066.67), (4, 2, 1066.67), (4, 3, 1066.66)
 ON DUPLICATE KEY UPDATE share_amount=VALUES(share_amount);
 
-INSERT INTO checklists (trip_id, category, item_text, is_completed, created_by) VALUES
-(1, 'Packing', 'Sunscreen SPF 50+ & Sunglasses', TRUE, 1),
-(1, 'Documents', 'Original Driving License for car rental', TRUE, 1),
-(1, 'Electronics', 'GoPro Camera with waterproof case & extra batteries', TRUE, 3),
-(1, 'Medical', 'First aid kit, motion sickness tablets, ORS', FALSE, 2)
-ON DUPLICATE KEY UPDATE item_text=VALUES(item_text);
+INSERT INTO checklist_items (id, trip_id, item_name, category, created_by) VALUES
+(1, 1, 'Sunscreen SPF 50+ & Sunglasses', 'Packing', 1),
+(2, 1, 'Original Driving License for car rental', 'Documents', 1),
+(3, 1, 'GoPro Camera with waterproof case & extra batteries', 'Electronics', 3),
+(4, 1, 'First aid kit, motion sickness tablets, ORS', 'Medical', 2)
+ON DUPLICATE KEY UPDATE item_name=VALUES(item_name);
+
+INSERT INTO checklist_assignments (checklist_item_id, user_id, status) VALUES
+(1, 1, 'BRINGING'),
+(2, 1, 'BRINGING'),
+(3, 3, 'BRINGING'),
+(4, 2, 'NOT_BRINGING')
+ON DUPLICATE KEY UPDATE status=VALUES(status);
+
+INSERT INTO emergency_info (trip_id, hotel_details, vehicle_details, driver_contact, leader_contact, emergency_numbers, medical_info) VALUES
+(1, 'Azure Tide Villa, Vagator Hill Road, North Goa', 'Toyota Innova Crysta (GA-07-T-4491)', '+91 98220 11223', '+91 98765 43210', 'Police: 112, Ambulance: 108', 'Nearest Hospital: St. Anthony Hospital, Anjuna')
+ON DUPLICATE KEY UPDATE hotel_details=VALUES(hotel_details);
 

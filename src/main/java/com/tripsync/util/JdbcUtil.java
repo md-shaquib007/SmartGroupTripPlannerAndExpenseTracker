@@ -37,9 +37,17 @@ public final class JdbcUtil {
                 String host = envHost;
                 String port = (envPort != null && !envPort.isBlank()) ? envPort : "3306";
                 String name = (envName != null && !envName.isBlank()) ? envName : "tripsync";
-                url = "jdbc:mysql://" + host + ":" + port + "/" + name + "?useSSL=false&allowPublicKeyRetrieval=true";
+                url = "jdbc:mysql://" + host + ":" + port + "/" + name + "?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC";
             } else {
-                url = props.getProperty("neonDbUrl", props.getProperty("dbUrl", props.getProperty("db.url", "jdbc:mysql://localhost:3306/tripsync?useSSL=false&allowPublicKeyRetrieval=true")));
+                String neonProp = props.getProperty("neonDbUrl", "");
+                if (!neonProp.isBlank()) {
+                    url = neonProp;
+                } else {
+                    url = props.getProperty("dbUrl", props.getProperty("db.url", "jdbc:mysql://localhost:3306/tripsync?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"));
+                }
+            }
+            if (url.startsWith("postgresql://") || url.startsWith("postgres://")) {
+                url = "jdbc:postgresql://" + url.substring(url.indexOf("://") + 3);
             }
 
             String username = System.getenv("dbUsername") != null ? System.getenv("dbUsername")
@@ -53,7 +61,13 @@ public final class JdbcUtil {
             config.setJdbcUrl(url);
             config.setUsername(username);
             config.setPassword(password);
-            config.setDriverClassName(url.startsWith("jdbc:h2:") ? "org.h2.Driver" : "com.mysql.cj.jdbc.Driver");
+            if (url.startsWith("jdbc:h2:")) {
+                config.setDriverClassName("org.h2.Driver");
+            } else if (url.startsWith("jdbc:postgresql:")) {
+                config.setDriverClassName("org.postgresql.Driver");
+            } else {
+                config.setDriverClassName("com.mysql.cj.jdbc.Driver");
+            }
             config.setMaximumPoolSize(10);
             config.setMinimumIdle(2);
             config.setIdleTimeout(30000);
