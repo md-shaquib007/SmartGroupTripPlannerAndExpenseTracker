@@ -77,15 +77,52 @@ const App = {
     pollTimer: null,
     draftKey: 'tripsync_draft',
 
+    demoUserKey: 'tripsync_demo_user',
+    demoAccountsKey: 'tripsync_demo_accounts',
+    demoResetEmailKey: 'tripsync_demo_reset_email',
+
+    isOfflineError(err) {
+        return !!(err && (err.isOffline || (err.message && /unreachable|Failed to fetch|NetworkError|404|405/i.test(err.message))));
+    },
+
+    getDemoAccounts() {
+        const defaults = [
+            { id: 1, name: 'Alex Rivera', email: 'alex@tripsync.io', password: 'Test@123', role: 'LEADER' },
+            { id: 2, name: 'Sarah Chen', email: 'sarah@tripsync.io', password: 'Test@123', role: 'MEMBER' },
+            { id: 3, name: 'Rohit Sharma', email: 'rohit@tripsync.io', password: 'Test@123', role: 'MEMBER' }
+        ];
+        try {
+            const raw = localStorage.getItem(this.demoAccountsKey);
+            if (raw) {
+                const parsed = JSON.parse(raw);
+                if (Array.isArray(parsed) && parsed.length) return parsed;
+            }
+        } catch { /* ignore */ }
+        localStorage.setItem(this.demoAccountsKey, JSON.stringify(defaults));
+        return defaults;
+    },
+
+    saveDemoAccounts(accounts) {
+        localStorage.setItem(this.demoAccountsKey, JSON.stringify(accounts));
+    },
+
     loadDemoState() {
         try {
             const saved = localStorage.getItem('tripsync_demo_state');
             if (saved) {
                 this.demoState = JSON.parse(saved);
+                if (!this.demoState.tripMembers) {
+                    this.demoState.tripMembers = { 101: this.demoState.members || INITIAL_DEMO_STATE.members };
+                }
+                if (!this.demoState.emergencies) {
+                    this.demoState.emergencies = { 101: this.demoState.emergency || INITIAL_DEMO_STATE.emergency };
+                }
                 return;
             }
         } catch { /* ignore */ }
         this.demoState = JSON.parse(JSON.stringify(INITIAL_DEMO_STATE));
+        this.demoState.tripMembers = { 101: this.demoState.members };
+        this.demoState.emergencies = { 101: this.demoState.emergency };
         this.saveDemoState();
     },
 
@@ -95,10 +132,22 @@ const App = {
         }
     },
 
-    startInteractiveDemo(userOverride) {
+    quickDemoRole(email) {
+        const acc = this.getDemoAccounts().find(a => a.email.toLowerCase() === email.toLowerCase());
+        if (!acc) return;
+        this.startInteractiveDemo({ id: acc.id, name: `${acc.name} (${acc.role})`, email: acc.email, role: acc.role }, true);
+    },
+
+    startInteractiveDemo(userOverride, openDashboardFirst = false) {
         this.loadDemoState();
         this.isDemo = true;
-        this.user = userOverride || { id: 1, name: 'Alex Rivera (Demo)', email: 'alex@tripsync.io' };
+        this.user = userOverride || { id: 1, name: 'Alex Rivera (Demo)', email: 'alex@tripsync.io', role: 'LEADER' };
+        localStorage.setItem(this.demoUserKey, JSON.stringify(this.user));
+        if (openDashboardFirst) {
+            this.showDashboard();
+            this.toast(`Offline demo active as ${this.user.name}`, 'success');
+            return;
+        }
         this.currentTrip = this.demoState.trips[0];
         this.currentTab = 'overview';
         this.showView('tripDetail');
@@ -115,6 +164,16 @@ const App = {
             this.showDashboard();
             this.startNotificationPolling();
         } catch {
+            try {
+                const savedDemoUser = localStorage.getItem(this.demoUserKey);
+                if (savedDemoUser) {
+                    this.loadDemoState();
+                    this.isDemo = true;
+                    this.user = JSON.parse(savedDemoUser);
+                    this.showDashboard();
+                    return;
+                }
+            } catch { /* ignore */ }
             this.showView('landing');
         }
     },
@@ -168,13 +227,14 @@ const App = {
                 this.startNotificationPolling();
             } catch (err) {
                 const email = (payload.email || '').trim().toLowerCase();
-                const demoAccounts = {
-                    'alex@tripsync.io': { id: 1, name: 'Alex Rivera (Leader)', email: 'alex@tripsync.io' },
-                    'sarah@tripsync.io': { id: 2, name: 'Sarah Chen (Member)', email: 'sarah@tripsync.io' },
-                    'rohit@tripsync.io': { id: 3, name: 'Rohit Sharma (Member)', email: 'rohit@tripsync.io' }
-                };
-                if (err.message.includes('unreachable') && demoAccounts[email] && payload.password === 'Test@123') {
-                    this.startInteractiveDemo(demoAccounts[email]);
+                const accounts = this.getDemoAccounts();
+                const acc = accounts.find(a => a.email.toLowerCase() === email);
+                if (this.isOfflineError(err)) {
+                    if (!acc || acc.password !== payload.password) {
+                        this.toast('Invalid credentials. Demo accounts: alex@tripsync.io or sarah@tripsync.io / Test@123', 'error');
+                        return;
+                    }
+                    this.startInteractiveDemo({ id: acc.id, name: `${acc.name} (${acc.role || 'MEMBER'})`, email: acc.email, role: acc.role || 'MEMBER' }, true);
                     return;
                 }
                 this.toast(err.message, 'error');
@@ -192,8 +252,23 @@ const App = {
                 this.showDashboard();
                 this.startNotificationPolling();
             } catch (err) {
-                if (err.message.includes('unreachable')) {
-                    this.startInteractiveDemo({ id: 9, name: `${payload.name || 'Traveler'} (Demo)`, email: payload.email });
+                if (this.isOfflineError(err)) {
+                    const email = (payload.email || '').trim().toLowerCase();
+                    const accounts = this.getDemoAccounts();
+                    if (accounts.some(a => a.email.toLowerCase() === email)) {
+                        this.toast('Email already registered in demo storage. Please sign in.', 'error');
+                        return;
+                    }
+                    const newAcc = {
+                        id: Date.now(),
+                        name: (payload.name || 'Traveler').trim(),
+                        email,
+                        password: payload.password,
+                        role: 'LEADER'
+                    };
+                    accounts.push(newAcc);
+                    this.saveDemoAccounts(accounts);
+                    this.startInteractiveDemo({ id: newAcc.id, name: `${newAcc.name} (LEADER)`, email: newAcc.email, role: 'LEADER' }, true);
                     return;
                 }
                 this.toast(err.message, 'error');
@@ -214,8 +289,9 @@ const App = {
                 }
                 this.toast(result.message, 'success');
             } catch (err) {
-                if (err.message.includes('unreachable')) {
+                if (this.isOfflineError(err)) {
                     const demoTok = 'DEMO-RESET-2026';
+                    localStorage.setItem(this.demoResetEmailKey, (email || '').trim().toLowerCase());
                     const el = document.getElementById('resetTokenDisplay');
                     el.classList.remove('hidden');
                     el.innerHTML = `<p>Demo Reset Token:</p><code>${demoTok}</code>`;
@@ -238,8 +314,17 @@ const App = {
                     this.toast('Password updated! Please sign in.', 'success');
                     this.showView('login');
                 } catch (err) {
-                    if (err.message.includes('unreachable') && fd.token === 'DEMO-RESET-2026') {
-                        this.toast('Demo password reset simulated! Please sign in.', 'success');
+                    if (this.isOfflineError(err) && fd.token === 'DEMO-RESET-2026') {
+                        const targetEmail = localStorage.getItem(this.demoResetEmailKey);
+                        if (targetEmail) {
+                            const accounts = this.getDemoAccounts();
+                            const acc = accounts.find(a => a.email.toLowerCase() === targetEmail);
+                            if (acc) {
+                                acc.password = fd.password;
+                                this.saveDemoAccounts(accounts);
+                            }
+                        }
+                        this.toast('Demo password reset updated! Please sign in.', 'success');
                         this.showView('login');
                         return;
                     }
@@ -253,6 +338,7 @@ const App = {
         if (!this.isDemo) {
             await API.auth.logout().catch(() => {});
         }
+        localStorage.removeItem(this.demoUserKey);
         this.isDemo = false;
         this.user = null;
         this.currentTrip = null;
@@ -371,10 +457,55 @@ const App = {
         } catch (err) { content.innerHTML = `<p class="empty-state">${esc(err.message)}</p>`; }
     },
 
+    getDemoMembers(tripId) {
+        this.loadDemoState();
+        if (this.demoState.tripMembers && this.demoState.tripMembers[tripId]) {
+            return this.demoState.tripMembers[tripId];
+        }
+        return this.demoState.members || [];
+    },
+
+    isTripLeaderDemo(tripId) {
+        if (!this.user) return false;
+        const members = this.getDemoMembers(tripId);
+        const me = members.find(m => m.userEmail && this.user.email && m.userEmail.toLowerCase() === this.user.email.toLowerCase());
+        return me ? me.role === 'LEADER' : this.user.role === 'LEADER';
+    },
+
+    promoteDemoMember(tripId, memberEmail) {
+        if (!this.isTripLeaderDemo(tripId)) {
+            this.toast('Only a Trip Leader can transfer leadership.', 'error');
+            return;
+        }
+        const members = this.getDemoMembers(tripId);
+        members.forEach(m => {
+            m.role = m.userEmail.toLowerCase() === memberEmail.toLowerCase() ? 'LEADER' : 'MEMBER';
+        });
+        this.demoState.timeline.unshift({ createdAt: new Date().toISOString(), description: `${this.user.name} promoted ${memberEmail} to LEADER` });
+        this.saveDemoState();
+        this.loadTab();
+        this.toast('Leadership transferred!', 'success');
+    },
+
+    removeDemoMember(tripId, memberEmail) {
+        if (!this.isTripLeaderDemo(tripId)) {
+            this.toast('Only a Trip Leader can remove members.', 'error');
+            return;
+        }
+        const list = this.getDemoMembers(tripId);
+        this.demoState.tripMembers[tripId] = list.filter(m => m.userEmail.toLowerCase() !== memberEmail.toLowerCase());
+        const trip = this.demoState.trips.find(t => t.id === tripId);
+        if (trip) trip.memberCount = this.demoState.tripMembers[tripId].length;
+        this.demoState.timeline.unshift({ createdAt: new Date().toISOString(), description: `${memberEmail} removed from trip` });
+        this.saveDemoState();
+        this.loadTab();
+        this.toast('Member removed', 'success');
+    },
+
     computeDemoOverview(tripId) {
         this.loadDemoState();
         const expenses = this.demoState.expenses.filter(e => e.tripId === tripId);
-        const members = this.demoState.members;
+        const members = this.getDemoMembers(tripId);
         const totalSpent = expenses.reduce((sum, e) => sum + Number(e.amount), 0);
         const budget = Number(this.currentTrip.budget || 60000);
         const byCategory = {};
@@ -505,8 +636,13 @@ const App = {
                 </li>
             `).join('')}</ul>` : '<p class="empty-state">All settled up!</p>'}
             <h3 style="margin:1.5rem 0 .75rem">Members (${members.length})</h3>
-            <div class="table-wrap"><table><thead><tr><th>Name</th><th>Role</th><th>Email</th></tr></thead>
-            <tbody>${members.map(m => `<tr><td>${esc(m.userName)}</td><td>${esc(m.role)}</td><td>${esc(m.userEmail)}</td></tr>`).join('')}</tbody></table></div>`;
+            <div class="table-wrap"><table><thead><tr><th>Name</th><th>Role</th><th>Email</th>${this.isDemo ? '<th>Actions</th>' : ''}</tr></thead>
+            <tbody>${members.map(m => `<tr>
+                <td>${esc(m.userName)}</td>
+                <td><span class="badge" style="padding:2px 8px;border-radius:999px;background:${m.role === 'LEADER' ? 'rgba(99,102,241,0.14)' : 'var(--surface)'};color:${m.role === 'LEADER' ? 'var(--primary)' : 'inherit'};">${esc(m.role)}</span></td>
+                <td>${esc(m.userEmail)}</td>
+                ${this.isDemo ? `<td>${(this.isTripLeaderDemo(tripId) && m.role !== 'LEADER') ? `<button class="btn btn-outline btn-sm" onclick="App.promoteDemoMember(${tripId}, '${esc(m.userEmail)}')">Make Leader</button> <button class="btn btn-outline btn-sm" style="color:#dc2626;" onclick="App.removeDemoMember(${tripId}, '${esc(m.userEmail)}')">Remove</button>` : '<span class="text-muted">—</span>'}</td>` : ''}
+            </tr>`).join('')}</tbody></table></div>`;
     },
 
     async renderExpenses(el, tripId) {
@@ -580,7 +716,9 @@ const App = {
     },
 
     async renderItinerary(el, tripId) {
-        const days = this.isDemo ? (this.demoState?.itinerary || []) : await API.itinerary.list(tripId);
+        const days = this.isDemo
+            ? (this.demoState?.itinerary || []).filter(d => (d.tripId || 101) === tripId)
+            : await API.itinerary.list(tripId);
         el.innerHTML = `
             <div class="page-header"><h3>Itinerary</h3>
                 <button class="btn btn-primary btn-sm" onclick="App.showItineraryModal()"><i class="bi bi-plus"></i> Add Day</button>
@@ -594,7 +732,9 @@ const App = {
     },
 
     async renderChecklist(el, tripId) {
-        const items = this.isDemo ? (this.demoState?.checklist || []) : await API.checklist.list(tripId);
+        const items = this.isDemo
+            ? (this.demoState?.checklist || []).filter(c => (c.tripId || 101) === tripId)
+            : await API.checklist.list(tripId);
         el.innerHTML = `
             <div class="page-header"><h3>Packing Checklist</h3>
                 <button class="btn btn-primary btn-sm" onclick="App.showChecklistModal()"><i class="bi bi-plus"></i> Add Item</button>
@@ -612,7 +752,9 @@ const App = {
     },
 
     async renderMemories(el, tripId) {
-        const memories = this.isDemo ? (this.demoState?.memories || []) : await API.memories.list(tripId);
+        const memories = this.isDemo
+            ? (this.demoState?.memories || []).filter(m => (m.tripId || 101) === tripId)
+            : await API.memories.list(tripId);
         el.innerHTML = `
             <div class="page-header"><h3>Memory Vault</h3>
                 <button class="btn btn-primary btn-sm" onclick="App.showMemoryModal()"><i class="bi bi-plus"></i> Add Memory</button>
@@ -631,7 +773,7 @@ const App = {
     async renderSafety(el, tripId) {
         let info;
         if (this.isDemo) {
-            info = this.demoState.emergency;
+            info = (this.demoState.emergencies && this.demoState.emergencies[tripId]) || (tripId === 101 ? this.demoState.emergency : {}) || {};
         } else {
             info = await API.emergency.get(tripId).catch(() => ({}));
         }
@@ -652,7 +794,9 @@ const App = {
             const data = Object.fromEntries(new FormData(e.target));
             data.tripId = tripId;
             if (this.isDemo) {
-                this.demoState.emergency = data;
+                if (!this.demoState.emergencies) this.demoState.emergencies = {};
+                this.demoState.emergencies[tripId] = data;
+                if (tripId === 101) this.demoState.emergency = data;
                 this.saveDemoState();
                 this.toast('Emergency safety info updated', 'success');
                 return;
@@ -707,8 +851,9 @@ const App = {
             }
             if (this.isDemo) {
                 this.loadDemoState();
+                const newTripId = Date.now();
                 this.demoState.trips.unshift({
-                    id: Date.now(),
+                    id: newTripId,
                     name: data.name,
                     destination: data.destination,
                     startDate: data.startDate,
@@ -719,6 +864,11 @@ const App = {
                     memberCount: 1,
                     totalSpent: 0
                 });
+                if (!this.demoState.tripMembers) this.demoState.tripMembers = {};
+                this.demoState.tripMembers[newTripId] = [
+                    { userId: this.user.id, userName: this.user.name.replace(/ \(.*\)$/, ''), role: 'LEADER', userEmail: this.user.email }
+                ];
+                this.demoState.timeline.unshift({ createdAt: new Date().toISOString(), description: `${this.user.name} created trip "${data.name}"` });
                 this.saveDemoState();
                 localStorage.removeItem(this.draftKey);
                 this.closeModal();
@@ -751,6 +901,21 @@ const App = {
             if (this.isDemo) {
                 this.loadDemoState();
                 const found = this.demoState.trips.find(t => t.inviteCode === code) || this.demoState.trips[0];
+                if (found && this.user) {
+                    const list = this.getDemoMembers(found.id);
+                    if (!list.some(m => m.userEmail.toLowerCase() === this.user.email.toLowerCase())) {
+                        list.push({
+                            userId: this.user.id,
+                            userName: this.user.name.replace(/ \(.*\)$/, ''),
+                            role: 'MEMBER',
+                            userEmail: this.user.email
+                        });
+                        if (!this.demoState.tripMembers) this.demoState.tripMembers = {};
+                        this.demoState.tripMembers[found.id] = list;
+                        found.memberCount = list.length;
+                        this.saveDemoState();
+                    }
+                }
                 this.closeModal();
                 this.toast(`Joined "${found.name}"!`, 'success');
                 this.openTrip(found.id);
@@ -835,9 +1000,9 @@ const App = {
             data.dayNumber = parseInt(data.dayNumber, 10);
             if (this.isDemo) {
                 this.loadDemoState();
-                let day = this.demoState.itinerary.find(d => d.dayNumber === data.dayNumber);
+                let day = this.demoState.itinerary.find(d => d.dayNumber === data.dayNumber && (d.tripId || 101) === data.tripId);
                 if (!day) {
-                    day = { id: Date.now(), dayNumber: data.dayNumber, title: data.title, items: [] };
+                    day = { id: Date.now(), tripId: data.tripId, dayNumber: data.dayNumber, title: data.title, items: [] };
                     this.demoState.itinerary.push(day);
                     this.demoState.itinerary.sort((a, b) => a.dayNumber - b.dayNumber);
                 }
@@ -873,7 +1038,7 @@ const App = {
             data.tripId = this.currentTrip.id;
             if (this.isDemo) {
                 this.loadDemoState();
-                this.demoState.checklist.push({ id: Date.now(), itemName: data.itemName, category: data.category || 'General', myStatus: 'NOT_BRINGING' });
+                this.demoState.checklist.push({ id: Date.now(), tripId: data.tripId, itemName: data.itemName, category: data.category || 'General', myStatus: 'NOT_BRINGING' });
                 this.saveDemoState();
                 this.closeModal();
                 this.toast('Item added', 'success');
@@ -908,6 +1073,7 @@ const App = {
                 this.loadDemoState();
                 this.demoState.memories.unshift({
                     id: Date.now(),
+                    tripId: data.tripId,
                     userName: this.user.name,
                     memoryDate: data.memoryDate,
                     caption: data.caption,

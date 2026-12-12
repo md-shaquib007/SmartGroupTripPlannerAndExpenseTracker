@@ -49,8 +49,17 @@
                     <div class="form-group"><label>Password</label><input type="password" name="password" id="loginPassword" required placeholder="Test@123"></div>
                     <button type="submit" class="btn btn-primary btn-block">Sign In</button>
                 </form>
-                <div style="margin-top:0.75rem;">
-                    <button type="button" class="btn btn-outline btn-block" onclick="App.startInteractiveDemo()">
+                <div style="margin-top:0.75rem;padding:0.75rem;border:1px solid var(--border);border-radius:8px;background:var(--surface);">
+                    <p style="font-size:0.78rem;font-weight:600;color:var(--text-muted);margin:0 0 0.5rem;">Quick Demo Sign-In (Offline Fallback Ready)</p>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:0.5rem;margin-bottom:0.5rem;">
+                        <button type="button" id="quickLeaderDemoBtn" class="btn btn-outline btn-sm" onclick="App.quickDemoRole('alex@tripsync.io')">
+                            <i class="bi bi-person-badge"></i> Leader (Alex)
+                        </button>
+                        <button type="button" id="quickMemberDemoBtn" class="btn btn-outline btn-sm" onclick="App.quickDemoRole('sarah@tripsync.io')">
+                            <i class="bi bi-person"></i> Member (Sarah)
+                        </button>
+                    </div>
+                    <button type="button" class="btn btn-outline btn-block btn-sm" onclick="App.startInteractiveDemo()">
                         <i class="bi bi-play-circle"></i> Launch Interactive Demo
                     </button>
                 </div>

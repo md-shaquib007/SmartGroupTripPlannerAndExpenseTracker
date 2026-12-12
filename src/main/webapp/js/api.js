@@ -9,10 +9,19 @@ const API = {
         };
         if (body) opts.body = JSON.stringify(body);
 
-        const res = await fetch(this.base + path, opts);
+        let res;
+        try {
+            res = await fetch(this.base + path, opts);
+        } catch (netErr) {
+            const err = new Error("Backend API unreachable");
+            err.isOffline = true;
+            throw err;
+        }
         const contentType = res.headers.get("content-type") || "";
-        if (contentType.includes("text/html")) {
-            throw new Error("Backend API unreachable");
+        if (contentType.includes("text/html") || res.status === 404 || res.status === 405 || res.status >= 500) {
+            const err = new Error("Backend API unreachable");
+            err.isOffline = true;
+            throw err;
         }
         const data = await res.json().catch(() => ({}));
 
